@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Project Management Login</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+.admin-login-body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    background: linear-gradient(135deg, #1a3a8f 0%, #00b4d8 100%);
+    overflow: hidden;
+    position: relative;
+    font-family: 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', sans-serif;
+}
+
+.admin-login-body::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    left: -50%;
+    width: 200%;
+    height: 200%;
+    background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+    animation: pulse 15s infinite alternate;
+}
+
+@keyframes pulse {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+.login-container {
+    background-color: rgba(255, 255, 255, 0.95);
+    padding: 3rem 2.5rem;
+    border-radius: 16px;
+    box-shadow: 0 15px 35px rgba(0, 0, 0, 0.2);
+    width: 100%;
+    max-width: 420px;
+    text-align: center;
+    position: relative;
+    z-index: 1;
+    backdrop-filter: blur(5px);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    transform-style: preserve-3d;
+    transition: all 0.5s ease;
+}
+
+.login-container:hover {
+    transform: translateY(-5px) perspective(1000px) rotateX(2deg) rotateY(2deg);
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+}
+
+.login-header {
+    margin-bottom: 2.5rem;
+    position: relative;
+}
+
+.login-logo {
+    width: 90px;
+    height: auto;
+    margin-bottom: 1.5rem;
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.1));
+    transition: transform 0.3s ease;
+}
+
+.login-logo:hover {
+    transform: scale(1.05) rotate(-5deg);
+}
+
+.login-header h2 {
+    color: #1a3a8f;
+    font-size: 2.2rem;
+    margin: 0;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+.login-header::after {
+    content: '';
+    display: block;
+    width: 60px;
+    height: 4px;
+    background: linear-gradient(90deg, #1a3a8f 0%, #00b4d8 100%);
+    margin: 1rem auto 0;
+    border-radius: 2px;
+}
+
+.login-container .form-group {
+    position: relative;
+    margin-bottom: 1.8rem;
+}
+
+.login-container .form-group label {
+    display: block;
+    margin-bottom: 0.6rem;
+    font-weight: 600;
+    color: #2d3748;
+    font-size: 0.95rem;
+}
+
+.login-container .form-group input {
+    width: 100%;
+    padding: 1rem 1.2rem 1rem 3rem; 
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    font-size: 1rem;
+    transition: all 0.3s ease;
+    background-color: #f8fafc;
+    box-sizing: border-box; 
+}
+
+.login-container .form-group input:focus {
+    border-color: #1a3a8f;
+    box-shadow: 0 0 0 3px rgba(26, 58, 143, 0.15);
+    outline: none;
+    background-color: #fff;
+}
+
+.login-container .form-group::before {
+    font-family: 'Font Awesome 6 Free';
+    font-weight: 900;
+    position: absolute;
+    left: 1.2rem;
+    top: 50%;
+    transform: translateY(-50%); 
+    color: #94a3b8;
+    font-size: 1rem;
+    z-index: 2;
+}
+
+.login-link {
+    margin-top: 1.2rem;
+    color: #4a5568;
+    font-size: 0.9rem;
+}
+
+.login-link a {
+    color: #1a3a8f;
+    text-decoration: none;
+    font-weight: 600;
+    transition: color 0.3s ease;
+}
+
+.login-link a:hover {
+    color: #00b4d8;
+    text-decoration: underline;
+}
+
+#username.form-group::before {
+    content: '\\f007'; 
+}
+
+#password.form-group::before {
+    content: '\\f023'; 
+}
+
+.login-container .form-group input:focus + .form-group::before {
+    color: #1a3a8f;
+}
+
+/* Dark mode adjustments */
+.admin-login-body.dark-mode .login-container .form-group::before {
+    color: #94a3b8;
+}
+
+.admin-login-body.dark-mode .login-container .form-group input:focus + .form-group::before {
+    color: #60a5fa;
+}
+
+.btn-block {
+    display: block;
+    width: 100%;
+    padding: 1.1rem 1.5rem;
+    font-size: 1.1rem;
+    font-weight: 600;
+    background: linear-gradient(135deg, #1a3a8f 0%, #00b4d8 100%);
+    color: white;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    box-shadow: 0 4px 6px rgba(26, 58, 143, 0.2);
+    position: relative;
+    overflow: hidden;
+}
+
+.btn-block:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 12px rgba(26, 58, 143, 0.3);
+}
+
+.btn-block:active {
+    transform: translateY(0);
+}
+
+.btn-block::after {
+    content: '';
+    position: absolute;
+    top: -50%;
+    left: -50%;
+    width: 200%;
+    height: 200%;
+    background: linear-gradient(
+        to bottom right,
+        rgba(255, 255, 255, 0.3) 0%,
+        rgba(255, 255, 255, 0) 60%
+    );
+    transform: rotate(30deg);
+    transition: all 0.3s ease;
+}
+
+.btn-block:hover::after {
+    animation: shine 1.5s infinite;
+}
+
+@keyframes shine {
+    0% { left: -50%; }
+    100% { left: 150%; }
+}
+
+  </style>
+</head>   
+<body class="admin-login-body">
+  <div class="login-container">
+    <div class="login-card">
+      <div class="login-header">
+        <img src="logo.png" alt="Project Management Logo" class="login-logo">
+        <h2>Login</h2>
+      </div>
+      <form id="adminLoginForm" method="POST" action="login.php">
+        <div class="form-group">
+            <label for="username">Username:</label>
+            <input type="text" id="username" name="username" required>
+        </div>
+        <div class="form-group">
+            <label for="password">Password:</label>
+            <input type="password" id="password" name="password" required>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Login</button>
+        <p id="loginMessage" class="error-message"></p>
+      </form>
+      <p class="login-link">Don’t have an account? <a href="signup.html">Sign up here</a></p>
+    </div>
+  </div>
+  <script>
+        document.getElementById('adminLoginForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const formData = new FormData(this);
+
+            fetch('login.php', {
+                method: 'POST',
+                body: formData
+            })
+            .then(res => res.text())
+            .then(response => {
+                if (response.trim() === 'success') {
+                    fetch('role.php')  
+                        .then(res => res.json())
+                        .then(data => {
+                            if (data.role === 'admin') {
+                                window.location.href = 'admin_dashboard.html';
+                            } else if (data.role === 'team_member') {
+                                window.location.href = 'team_dashboard.html';
+                            }
+                        });
+                } else {
+                    document.getElementById('loginMessage').textContent = 'Invalid username or password';
+                }
+            });
+        });
+    </script>
+</body>
+</html>

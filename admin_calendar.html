@@ -1,0 +1,1267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ProjectHub - Calendar</title>
+    <link rel="stylesheet" href="styles.css">
+    <style>
+
+        #eventModal {
+        z-index: var(--modal-z-index) !important;
+        }
+
+        .calendar-day {
+            transition: all 0.2s ease;
+            position: relative;
+        }
+
+        .calendar-day:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .calendar-day.has-events::after {
+            content: '';
+            position: absolute;
+            bottom: 8px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background-color: #3b82f6;
+        }
+        .event-item {
+            transition: all 0.2s ease;
+            cursor: grab; 
+        }
+        .event-item:hover {
+            transform: translateX(2px);
+        }
+        .event-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 4px;
+        }
+        .calendar-day.drag-over {
+            background-color: #e0f2fe; 
+            border: 2px dashed #90cdf4;
+        }
+        .current-time-indicator {
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background-color: #ef4444;
+            z-index: 10;
+        }
+        .current-time-indicator::after {
+            content: '';
+            position: absolute;
+            top: -3px;
+            right: 0;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #ef4444;
+        }
+        .collapsed {
+            width: 64px;
+        }
+        .collapsed .sidebar-text {
+            display: none;
+        }
+        .collapsed .sidebar-icon {
+            margin-right: 0;
+        }
+        .rotate-180 {
+            transform: rotate(180deg);
+        }
+
+        #eventModal {
+        display: flex;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        background: rgba(0,0,0,0.5);
+        z-index: 9999;
+        justify-content: center;
+        align-items: center;
+        }
+
+        #eventModal.hidden {
+        display: none;
+        }
+
+        .modal-content {
+        background: white;
+        padding: 2rem;
+        border-radius: 0.5rem;
+        min-width: 400px;
+        }
+
+        .hidden {
+        display: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="root">
+        <div class="flex h-screen bg-gray-50">
+            <div id="sidebar" class="bg-white border-r border-gray-200 transition-all duration-300 flex flex-col w-64">
+                <div class="p-4 border-b border-gray-200">
+                    <div class="flex items-center justify-between">
+                        <h1 class="text-xl font-bold text-gray-900">ProjectHub</h1>
+                        <button id="sidebar-toggle" class="p-1 rounded-lg hover:bg-gray-100 transition-colors">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-left w-5 h-5 text-gray-600">
+                                <path d="m15 18-6-6 6-6"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                <nav class="flex-1 p-4 space-y-1">
+                    <a class="flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors text-gray-700 hover:bg-gray-100" href="dashboard.html">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-layout-dashboard w-5 h-5 mr-3">
+                            <rect width="7" height="9" x="3" y="3" rx="1"></rect>
+                            <rect width="7" height="5" x="14" y="3" rx="1"></rect>
+                            <rect width="7" height="9" x="14" y="12" rx="1"></rect>
+                            <rect width="7" height="5" x="3" y="16" rx="1"></rect>
+                        </svg>
+                        Dashboard
+                    </a>
+                    <a class="flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors text-gray-700 hover:bg-gray-100" href="projects.html">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-folder-open w-5 h-5 mr-3">
+                            <path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"></path>
+                        </svg>
+                        Projects
+                    </a>
+                    <a class="flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors text-gray-700 hover:bg-gray-100" href="employee.html">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-users w-5 h-5 mr-3">
+                            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="9" cy="7" r="4"></circle>
+                            <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+                            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                        </svg>
+                        Employees
+                    </a>
+                    <a aria-current="page" class="flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors bg-blue-50 text-blue-700 border-r-2 border-blue-700" href="calendar.html">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-calendar w-5 h-5 mr-3">
+                            <path d="M8 2v4"></path>
+                            <path d="M16 2v4"></path>
+                            <rect width="18" height="18" x="3" y="4" rx="2"></rect>
+                            <path d="M3 10h18"></path>
+                        </svg>
+                        Calendar
+                    </a>
+                    <a class="flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors text-gray-700 hover:bg-gray-100" href="reports.html">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-bar-chart3 w-5 h-5 mr-3">
+                            <path d="M3 3v18h18"></path>
+                            <path d="M18 17V9"></path>
+                            <path d="M13 17V5"></path>
+                            <path d="M8 17v-3"></path>
+                        </svg>
+                        Reports
+                    </a>
+                    <a class="flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors text-gray-700 hover:bg-gray-100" href="files.html">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-text w-5 h-5 mr-3">
+                            <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path>
+                            <path d="M14 2v4a2 2 0 0 0 2 2h4"></path>
+                            <path d="M10 9H8"></path>
+                            <path d="M16 13H8"></path>
+                            <path d="M16 17H8"></path>
+                        </svg>
+                        Files
+                    </a>
+                    <a class="flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors text-gray-700 hover:bg-gray-100" href="notifications.html">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-bell w-5 h-5 mr-3">
+                            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path>
+                            <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path>
+                        </svg>
+                        Notifications
+                    </a>
+                    <a class="flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors text-gray-700 hover:bg-gray-100" href="settings.html">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-settings w-5 h-5 mr-3">
+                            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path>
+                            <circle cx="12" cy="12" r="3"></circle>
+                        </svg>
+                        Settings
+                    </a>
+                </nav>
+            </div>
+
+            <div class="flex-1 flex flex-col overflow-hidden">
+                <header class="bg-white border-b border-gray-200 px-6 py-4">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center space-x-4">
+                            <div class="relative">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5">
+                                    <circle cx="11" cy="11" r="8"></circle>
+                                    <path d="m21 21-4.3-4.3"></path>
+                                </svg>
+                                <input type="text" placeholder="Search projects, employees..." class="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 w-80">
+                            </div>
+                        </div>
+                        <div class="flex items-center space-x-4">
+                            <div class="text-sm text-gray-600" id="currentDateTime"></div>
+                            <div class="relative">
+                                <button class="relative p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-bell w-5 h-5">
+                                        <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path>
+                                        <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path>
+                                    </svg>
+                                    <span class="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">2</span>
+                                </button>
+                            </div>
+                            <div class="relative">
+                                <button class="flex items-center space-x-2 p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors">
+                                    <div class="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-user w-5 h-5 text-blue-600">
+                                            <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path>
+                                            <circle cx="12" cy="7" r="4"></circle>
+                                        </svg>
+                                    </div>
+                                    <span class="text-sm font-medium">John Smith</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </header>
+
+                <main class="flex-1 overflow-y-auto p-6">
+                    <div class="space-y-6">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h1 class="text-2xl font-bold text-gray-900">Calendar</h1>
+                                <h2 id="currentMonthYear" class="text-xl font-semibold text-gray-900">July 2025</h2>
+                            </div>
+                            <div class="flex space-x-3">
+                                <div class="relative">
+                                    <select id="calendarView" class="appearance-none bg-white border border-gray-300 rounded-lg px-4 py-2 pr-8 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                                        <option value="month">Month View</option>
+                                        <option value="week">Week View</option>
+                                        <option value="day">Day View</option>
+                                        <option value="agenda">Agenda</option>
+                                    </select>
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down absolute right-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-500 pointer-events-none">
+                                        <path d="m6 9 6 6 6-6"></path>
+                                    </svg>
+                                </div>
+                                <button id="addEventButton" class="inline-flex items-center justify-center rounded-lg font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed bg-blue-600 text-white hover:bg-blue-700 focus:ring-blue-500 px-4 py-2 text-sm">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus w-4 h-4 mr-2">
+                                        <path d="M5 12h14"></path>
+                                        <path d="M12 5v14"></path>
+                                    </svg>
+                                    Add Event
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                            <div class="lg:col-span-2">
+                                <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                                    <div class="flex items-center justify-between mb-6">
+                                        <div class="flex items-center space-x-4">
+                                            <button id="todayButton" class="text-blue-600 hover:text-blue-800 text-sm font-medium">
+                                                Today
+                                            </button>
+                                        </div>
+                                        <div class="flex space-x-2">
+                                            <button id="prevMonthButton" class="inline-flex items-center justify-center rounded-lg font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 focus:ring-blue-500 px-3 py-1.5 text-sm">
+                                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-left w-4 h-4">
+                                                    <path d="m15 18-6-6 6-6"></path>
+                                                </svg>
+                                            </button>
+                                            <button id="nextMonthButton" class="inline-flex items-center justify-center rounded-lg font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 focus:ring-blue-500 px-3 py-1.5 text-sm">
+                                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right w-4 h-4">
+                                                    <path d="m9 18 6-6-6-6"></path>
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div class="grid grid-cols-7 gap-1 mb-4">
+                                        <div class="p-2 text-center text-sm font-medium text-gray-500">Sun</div>
+                                        <div class="p-2 text-center text-sm font-medium text-gray-500">Mon</div>
+                                        <div class="p-2 text-center text-sm font-medium text-gray-500">Tue</div>
+                                        <div class="p-2 text-center text-sm font-medium text-gray-500">Wed</div>
+                                        <div class="p-2 text-center text-sm font-medium text-gray-500">Thu</div>
+                                        <div class="p-2 text-center text-sm font-medium text-gray-500">Fri</div>
+                                        <div class="p-2 text-center text-sm font-medium text-gray-500">Sat</div>
+                                    </div>
+
+                                    <div id="calendarDays" class="grid grid-cols-7 gap-1">
+                                        <!-- Calendar days will be rendered here -->
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="space-y-6">
+                                <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                                    <div class="flex items-center justify-between mb-4">
+                                        <h3 id="selectedDateHeader" class="font-semibold text-gray-900">July 14, 2025</h3>
+                                        <button id="addEventForDateButton" class="text-blue-600 hover:text-blue-800 text-sm font-medium">
+                                            Add Event
+                                        </button>
+                                    </div>
+                                    <div id="selectedDateEvents" class="space-y-3">
+                                        <!-- Events for selected date will be rendered here -->
+                                    </div>
+                                </div>
+
+                                <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                                    <div class="flex items-center justify-between mb-4">
+                                        <h3 class="font-semibold text-gray-900">Upcoming Deadlines</h3>
+                                        <span id="deadlinesTimer" class="text-xs text-gray-500">Updating in 5s</span>
+                                    </div>
+                                    <div id="upcomingDeadlines" class="space-y-3">
+                                        <!-- Upcoming deadlines will be rendered here -->
+                                    </div>
+                                    <button class="mt-4 text-blue-600 hover:text-blue-800 text-sm font-medium w-full text-left">
+                                        View all deadlines
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </main>
+            </div>
+        </div>
+    </div>
+
+    <div id="eventModal" class="fixed inset-0 z-50 hidden overflow-y-auto">
+        <div class="modal-overlay absolute inset-0 bg-gray-500 bg-opacity-75 transition-opacity"></div>
+        
+        <div class="flex min-h-full items-center justify-center p-4 text-center sm:items-center sm:p-0">
+            <div class="relative transform overflow-hidden rounded-lg bg-white text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg">
+            <!-- Modal content -->
+            <div class="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
+                <div class="flex items-start justify-between">
+                <h3 id="modalTitle" class="text-lg font-semibold leading-6 text-gray-900">Add New Event</h3>
+                <button id="closeModalButton" type="button" class="text-gray-400 hover:text-gray-500">
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+                </div>
+                
+                <form id="eventForm" class="mt-4">
+                <input type="hidden" id="eventId">
+                
+                <div class="space-y-4">
+                    <div>
+                    <label for="eventTitle" class="block text-sm font-medium text-gray-700">Event Title</label>
+                    <input type="text" id="eventTitle" required
+                            class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm">
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label for="eventDate" class="block text-sm font-medium text-gray-700">Date</label>
+                        <input type="date" id="eventDate" required
+                            class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm">
+                    </div>
+                    <div>
+                        <label for="eventTime" class="block text-sm font-medium text-gray-700">Time (optional)</label>
+                        <input type="time" id="eventTime"
+                            class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm">
+                    </div>
+                    </div>
+                    
+                    <div>
+                    <label for="eventDescription" class="block text-sm font-medium text-gray-700">Description</label>
+                    <textarea id="eventDescription" rows="3"
+                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"></textarea>
+                    </div>
+                    
+                    <div>
+                    <label for="eventType" class="block text-sm font-medium text-gray-700">Event Type</label>
+                    <select id="eventType" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm">
+                        <option value="meeting">Meeting</option>
+                        <option value="deadline">Deadline</option>
+                        <option value="reminder">Reminder</option>
+                        <option value="event">Event</option>
+                    </select>
+                    </div>
+                    
+                    <div>
+                    <label for="eventParticipants" class="block text-sm font-medium text-gray-700">Participants</label>
+                    <select id="eventParticipants" multiple
+                            class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm">
+                        <option value="team">All Team</option>
+                        <option value="design">Design Team</option>
+                        <option value="dev">Development Team</option>
+                    </select>
+                    </div>
+                    
+                    <div>
+                    <label for="eventProject" class="block text-sm font-medium text-gray-700">Project (optional)</label>
+                    <select id="eventProject" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm">
+                        <option value="">No project</option>
+                        <option value="website">Website Redesign</option>
+                        <option value="mobile">Mobile App</option>
+                        <option value="marketing">Marketing Campaign</option>
+                    </select>
+                    </div>
+                </div>
+                
+                <div class="mt-6 flex justify-end space-x-3">
+                    <button id="cancelEventButton" type="button"
+                            class="inline-flex justify-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
+                    Cancel
+                    </button>
+                    <button type="submit"
+                            class="inline-flex justify-center rounded-md border border-transparent bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
+                    Save Event
+                    </button>
+                </div>
+                </form>
+            </div>
+            </div>
+        </div>
+        </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // State management
+            const state = {
+                currentDate: new Date(),
+                selectedDate: new Date(2025, 6, 14),
+                events: [
+                    {
+                        id: '1',
+                        title: 'Team Meeting',
+                        date: new Date(),
+                        endTime: new Date(new Date().getTime() + 60 * 60 * 1000),
+                        description: 'Daily standup meeting',
+                        type: 'meeting',
+                        participants: ['team'],
+                        project: '',
+                        color: 'blue'
+                    },
+                    {
+                        id: '2',
+                        title: 'Project Deadline',
+                        date: new Date(2025, 6, 14, 17, 0),
+                        endTime: new Date(new Date().getTime() + 60 * 60 * 1000),
+                        description: 'Website Redesign Phase 1 delivery',
+                        type: 'deadline',
+                        participants: ['design', 'dev'],
+                        project: 'website',
+                        color: 'green'
+                    },
+                    {
+                        id: '3',
+                        title: 'Website Redesign Phase 1',
+                        endTime: new Date(new Date().getTime() + 60 * 60 * 1000),
+                        date: new Date(2025, 6, 18),
+                        description: 'Final delivery of design assets',
+                        type: 'deadline',
+                        participants: ['design'],
+                        project: 'website',
+                        color: 'red'
+                    },
+                    {
+                        id: '4',
+                        title: 'Client Review Meeting',
+                        date: new Date(2025, 6, 20, 14, 0),
+                        endTime: new Date(2025, 6, 20, 15, 30),
+                        description: 'Presentation of phase 1 to client',
+                        type: 'meeting',
+                        participants: ['team'],
+                        project: 'website',
+                        color: 'orange'
+                    },
+                    {
+                        id: '5',
+                        title: 'API Integration',
+                        endTime: new Date(new Date().getTime() + 60 * 60 * 1000),
+                        date: new Date(2025, 6, 25),
+                        description: 'Complete backend API integration',
+                        type: 'deadline',
+                        participants: ['dev'],
+                        project: 'website',
+                        color: 'purple'
+                    }
+                ],
+                timers: {
+                    clock: null,
+                    deadlines: null,
+                    eventsCheck: null
+                }
+            };
+
+            // DOM elements
+            const elements = {
+                calendarDays: document.getElementById('calendarDays'),
+                currentMonthYear: document.getElementById('currentMonthYear'),
+                selectedDateHeader: document.getElementById('selectedDateHeader'),
+                selectedDateEvents: document.getElementById('selectedDateEvents'),
+                upcomingDeadlines: document.getElementById('upcomingDeadlines'),
+                currentDateTime: document.getElementById('currentDateTime'),
+                prevMonthButton: document.getElementById('prevMonthButton'),
+                nextMonthButton: document.getElementById('nextMonthButton'),
+                todayButton: document.getElementById('todayButton'),
+                addEventButton: document.getElementById('addEventButton'),
+                addEventForDateButton: document.getElementById('addEventForDateButton'),
+                calendarView: document.getElementById('calendarView'),
+                eventModal: document.getElementById('eventModal'),
+                closeModalButton: document.getElementById('closeModalButton'),
+                cancelEventButton: document.getElementById('cancelEventButton'),
+                eventForm: document.getElementById('eventForm'),
+                modalTitle: document.getElementById('modalTitle'),
+                eventId: document.getElementById('eventId'),
+                eventTitle: document.getElementById('eventTitle'),
+                eventDate: document.getElementById('eventDate'),
+                eventTime: document.getElementById('eventTime'),
+                eventDescription: document.getElementById('eventDescription'),
+                eventType: document.getElementById('eventType'),
+                eventParticipants: document.getElementById('eventParticipants'),
+                eventProject: document.getElementById('eventProject'),
+                deadlinesTimer: document.getElementById('deadlinesTimer')
+            };
+
+            // Utility functions
+            function formatDate(date, options = {}) {
+                const defaults = { 
+                    year: 'numeric', 
+                    month: 'short', 
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: true
+                };
+                return date.toLocaleString('en-US', { ...defaults, ...options });
+            }
+
+            function isSameDay(date1, date2) {
+                return date1.getFullYear() === date2.getFullYear() &&
+                    date1.getMonth() === date2.getMonth() &&
+                    date1.getDate() === date2.getDate();
+            }
+
+            function getEventsForDate(date) {
+                return state.events.filter(event => isSameDay(event.date, date));
+            }
+
+            function getUpcomingDeadlines() {
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                return state.events
+                    .filter(event => event.type === 'deadline' && event.date >= today)
+                    .sort((a, b) => a.date - b.date)
+                    .slice(0, 5);
+            }
+
+            function getColorClass(color) {
+                const colorMap = {
+                    blue: 'bg-blue-100 border-blue-200 text-blue-800',
+                    green: 'bg-green-100 border-green-200 text-green-800',
+                    red: 'bg-red-100 border-red-200 text-red-800',
+                    orange: 'bg-orange-100 border-orange-200 text-orange-800',
+                    purple: 'bg-purple-100 border-purple-200 text-purple-800',
+                    gray: 'bg-gray-100 border-gray-200 text-gray-800'
+                };
+                return colorMap[color] || colorMap.blue;
+            }
+
+            function getDotColor(color) {
+                const colorMap = {
+                    blue: 'bg-blue-500',
+                    green: 'bg-green-500',
+                    red: 'bg-red-500',
+                    orange: 'bg-orange-500',
+                    purple: 'bg-purple-500',
+                    gray: 'bg-gray-500'
+                };
+                return colorMap[color] || colorMap.blue;
+            }
+
+            function updateClock() {
+                const now = new Date();
+                elements.currentDateTime.textContent = formatDate(now);
+                
+                if (elements.calendarView.value === 'day') {
+                    updateCurrentTimeIndicator();
+                }
+                
+                checkCurrentEvents();
+            }
+
+            function updateCurrentTimeIndicator() {
+                const existingIndicator = document.querySelector('.current-time-indicator');
+                if (existingIndicator) {
+                    existingIndicator.remove();
+                }
+                
+                const now = new Date();
+                const currentHour = now.getHours();
+                const currentMinute = now.getMinutes();
+                
+                const position = (currentHour * 60) + currentMinute;
+                
+                const indicator = document.createElement('div');
+                indicator.className = 'current-time-indicator';
+                indicator.style.top = `${position}px`;
+                
+                const dayView = document.querySelector('.day-view-container');
+                if (dayView) {
+                    dayView.appendChild(indicator);
+                }
+            }
+
+            function checkCurrentEvents() {
+                const now = new Date();
+                const currentEvents = state.events.filter(event => {
+                    return now >= event.date && (!event.endTime || now <= event.endTime);
+                });
+                
+                document.querySelectorAll('.event-item').forEach(item => {
+                    item.classList.remove('event-now');
+                });
+                
+                currentEvents.forEach(event => {
+                    const eventElement = document.querySelector(`.event-item[data-id="${event.id}"]`);
+                    if (eventElement) {
+                        eventElement.classList.add('event-now');
+                        
+                        if (!event.notified && now - event.date < 60000) { 
+                            showNotification(`${event.title} is starting now!`);
+                            event.notified = true;
+                        }
+                    }
+                });
+            }
+
+            function updateDeadlinesTimer() {
+                let seconds = 5;
+                elements.deadlinesTimer.textContent = `Updating in ${seconds}s`;
+                
+                state.timers.deadlines = setInterval(() => {
+                    seconds--;
+                    if (seconds <= 0) {
+                        elements.deadlinesTimer.textContent = 'Updating now...';
+                        renderUpcomingDeadlines();
+                        seconds = 5;
+                    } else {
+                        elements.deadlinesTimer.textContent = `Updating in ${seconds}s`;
+                    }
+                }, 1000);
+            }
+
+            function showNotification(message) {
+                if (!("Notification" in window)) {
+                    console.log("This browser does not support desktop notification");
+                    return;
+                }
+                
+                if (Notification.permission === "granted") {
+                    new Notification(message);
+                } else if (Notification.permission !== "denied") {
+                    Notification.requestPermission().then(permission => {
+                        if (permission === "granted") {
+                            new Notification(message);
+                        }
+                    });
+                }
+                
+                const notification = document.createElement('div');
+                notification.className = 'fixed bottom-4 right-4 bg-blue-500 text-white px-4 py-2 rounded-lg shadow-lg';
+                notification.textContent = message;
+                document.body.appendChild(notification);
+                
+                setTimeout(() => {
+                    notification.remove();
+                }, 5000);
+            }
+
+            // Calendar rendering functions
+            function renderCalendar() {
+                const year = state.currentDate.getFullYear();
+                const month = state.currentDate.getMonth();
+                
+                elements.currentMonthYear.textContent = formatDate(new Date(year, month), { 
+                    month: 'long', 
+                    year: 'numeric',
+                    day: undefined
+                });
+
+                elements.calendarDays.innerHTML = '';
+
+                const firstDayOfMonth = new Date(year, month, 1).getDay();
+                const daysInMonth = new Date(year, month + 1, 0).getDate();
+                const daysInPrevMonth = new Date(year, month, 0).getDate();
+
+                // Previous month days
+                for (let i = 0; i < firstDayOfMonth; i++) {
+                    const day = daysInPrevMonth - firstDayOfMonth + i + 1;
+                    const date = new Date(year, month - 1, day);
+                    const button = document.createElement('button');
+                    button.className = 'p-2 min-h-[80px] border border-gray-200 bg-gray-50 text-gray-400';
+                    button.innerHTML = `<div class="text-sm font-medium text-left">${day}</div>`;
+                    button.dataset.date = date.toISOString().split('T')[0]; 
+                    button.dataset.active = 'false'; 
+                    elements.calendarDays.appendChild(button);
+                }
+
+                // Current month days
+                for (let day = 1; day <= daysInMonth; day++) {
+                    const date = new Date(year, month, day);
+                    const events = getEventsForDate(date);
+                    const hasEvents = events.length > 0;
+                    
+                    const button = document.createElement('button');
+                    button.className = `p-2 min-h-[80px] border border-gray-200 hover:bg-gray-50 calendar-day relative ${hasEvents ? 'has-events' : ''}`;
+                    
+                    const today = new Date();
+                    if (isSameDay(date, today)) {
+                        button.classList.add('bg-blue-50', 'border-blue-200');
+                    }
+
+                    if (isSameDay(date, state.selectedDate)) {
+                        button.classList.add('bg-blue-50', 'border-blue-200', 'ring-2', 'ring-blue-300');
+                    }
+
+                    button.dataset.date = date.toISOString().split('T')[0]; 
+                    button.dataset.active = 'true'; 
+
+                    button.innerHTML = `
+                        <div class="text-sm font-medium text-left">${day}</div>
+                        <div class="space-y-1 mt-1">
+                            ${events.slice(0, 2).map(event => `
+                                <div class="text-xs truncate ${getColorClass(event.color).split(' ')[2]}" draggable="true" data-event-id="${event.id}">
+                                    ${event.title}
+                                </div>
+                            `).join('')}
+                            ${events.length > 2 ? `<div class="text-xs text-gray-500">+${events.length - 2} more</div>` : ''}
+                        </div>
+                    `;
+
+                    button.addEventListener('click', () => {
+                        state.selectedDate = date;
+                        renderSelectedDateEvents();
+                        renderCalendar(); 
+                    });
+
+                    elements.calendarDays.appendChild(button);
+                }
+
+                // Next month days
+                const totalCells = firstDayOfMonth + daysInMonth;
+                const remainingCells = 42 - totalCells; 
+
+                for (let i = 1; i <= remainingCells; i++) {
+                    const date = new Date(year, month + 1, i);
+                    const button = document.createElement('button');
+                    button.className = 'p-2 min-h-[80px] border border-gray-200 bg-gray-50 text-gray-400';
+                    button.innerHTML = `<div class="text-sm font-medium text-left">${i}</div>`;
+                    button.dataset.date = date.toISOString().split('T')[0]; 
+                    button.dataset.active = 'false'; 
+                    elements.calendarDays.appendChild(button);
+                }
+
+                addDragDropListeners(); 
+
+                if (elements.calendarView.value === 'day') {
+                    updateCurrentTimeIndicator();
+                }
+            }
+
+            function renderSelectedDateEvents() {
+                const events = getEventsForDate(state.selectedDate);
+                
+                elements.selectedDateHeader.textContent = formatDate(state.selectedDate, { 
+                    month: 'long', 
+                    day: 'numeric', 
+                    year: 'numeric',
+                    hour: undefined,
+                    minute: undefined
+                });
+
+                if (events.length === 0) {
+                    elements.selectedDateEvents.innerHTML = `
+                        <div class="p-3 border border-gray-200 bg-gray-50 rounded-lg text-sm text-gray-700">
+                            No events scheduled for this date.
+                        </div>
+                    `;
+                    return;
+                }
+
+                elements.selectedDateEvents.innerHTML = events.map(event => `
+                    <div class="p-3 border rounded-lg event-item ${getColorClass(event.color)}" draggable="true" data-event-id="${event.id}">
+                        <div class="flex items-start justify-between">
+                            <div>
+                                <p class="text-sm font-medium">${event.title}</p>
+                                <p class="text-xs ${getColorClass(event.color).split(' ')[2]}">
+                                    ${event.endTime ? 
+                                        `${formatDate(event.date, { hour: '2-digit', minute: '2-digit' })} - ${formatDate(event.endTime, { hour: '2-digit', minute: '2-digit' })}` : 
+                                        (event.type === 'deadline' ? `Due by ${formatDate(event.date, { hour: '2-digit', minute: '2-digit' })}` : 
+                                        formatDate(event.date, { hour: '2-digit', minute: '2-digit' }))
+                                    }
+                                </p>
+                            </div>
+                            <div class="flex space-x-1">
+                                <button class="text-gray-400 hover:text-gray-600 edit-event" data-id="${event.id}">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-pencil w-4 h-4">
+                                        <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path>
+                                    </svg>
+                                </button>
+                                <button class="text-gray-400 hover:text-gray-600 delete-event" data-id="${event.id}">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trash-2 w-4 h-4">
+                                        <path d="M3 6h18"></path>
+                                        <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
+                                        <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
+                                        <line x1="10" x2="10" y1="11" y2="17"></line>
+                                        <line x1="14" x2="14" y1="11" y2="17"></line>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                        ${event.description ? `<p class="mt-2 text-xs text-gray-600">${event.description}</p>` : ''}
+                        <div class="mt-2 flex items-center text-xs ${getColorClass(event.color).split(' ')[2]}">
+                            ${event.participants.includes('team') ? 
+                                `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-users w-3 h-3 mr-1">
+                                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                                    <circle cx="9" cy="7" r="4"></circle>
+                                    <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+                                    <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                                </svg>` : 
+                                `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-user w-3 h-3 mr-1">
+                                    <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path>
+                                    <circle cx="12" cy="7" r="4"></circle>
+                                </svg>`}
+                            <span>
+                                ${event.participants.includes('team') ? 'All team members' : 
+                                event.participants.join(', ').replace('design', 'Design Team').replace('dev', 'Dev Team')}
+                            </span>
+                            ${event.project ? `<span class="ml-2 flex items-center">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-folder w-3 h-3 mr-1">
+                                    <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"></path>
+                                </svg>
+                                ${event.project === 'website' ? 'Website Redesign' : 
+                                event.project === 'mobile' ? 'Mobile App' : 
+                                event.project === 'marketing' ? 'Marketing Campaign' : event.project}
+                            </span>` : ''}
+                        </div>
+                    </div>
+                `).join('');
+
+                // Set up event listeners for edit/delete buttons
+                document.querySelectorAll('.edit-event').forEach(button => {
+                    button.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        const eventId = button.dataset.id;
+                        editEvent(eventId);
+                    });
+                });
+
+                document.querySelectorAll('.delete-event').forEach(button => {
+                    button.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        const eventId = button.dataset.id;
+                        deleteEvent(eventId);
+                    });
+                });
+
+                addDragDropListeners(); 
+            }
+
+            function renderUpcomingDeadlines() {
+                const deadlines = getUpcomingDeadlines();
+                
+                if (deadlines.length === 0) {
+                    elements.upcomingDeadlines.innerHTML = `
+                        <div class="p-3 border border-gray-200 bg-gray-50 rounded-lg text-sm text-gray-700">
+                            No upcoming deadlines.
+                        </div>
+                    `;
+                    return;
+                }
+
+                elements.upcomingDeadlines.innerHTML = deadlines.map(deadline => `
+                    <div class="flex items-start space-x-3">
+                        <div class="mt-1 w-2 h-2 ${getDotColor(deadline.color)} rounded-full flex-shrink-0"></div>
+                        <div class="flex-1">
+                            <p class="text-sm font-medium text-gray-900">${deadline.title}</p>
+                            <p class="text-xs text-gray-500">
+                                ${deadline.type === 'deadline' ? 'Due ' : ''}
+                                ${formatDate(deadline.date, { 
+                                    month: 'short', 
+                                    day: 'numeric', 
+                                    year: deadline.date.getFullYear() !== state.currentDate.getFullYear() ? 'numeric' : undefined,
+                                    hour: '2-digit', 
+                                    minute: '2-digit',
+                                    hour12: true 
+                                })}
+                            </p>
+                            <div class="mt-1 flex items-center text-xs text-gray-500">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-folder w-3 h-3 mr-1">
+                                    <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"></path>
+                                </svg>
+                                <span>
+                                    ${deadline.project === 'website' ? 'Website Redesign' : 
+                                    deadline.project === 'mobile' ? 'Mobile App' : 
+                                    deadline.project === 'marketing' ? 'Marketing Campaign' : deadline.project || 'No project'}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            // Modal functions
+            function openModal(date = null) {
+                const modal = document.getElementById("eventModal");
+                if (!modal) {
+                    console.error("Modal element not found!");
+                    return;
+                }
+                
+                // Reset form when opening for new event
+                if (!date && !elements.eventId.value) {
+                    elements.eventForm.reset();
+                    elements.modalTitle.textContent = 'Add New Event';
+                }
+                
+                if (date) {
+                    elements.eventDate.value = date.toISOString().split('T')[0];
+                }
+                
+                modal.classList.remove('hidden');
+                modal.style.display = 'flex';
+            }
+
+            function closeModal() {
+                const modal = document.getElementById("eventModal");
+                if (modal) {
+                    modal.classList.add('hidden');
+                    modal.style.display = 'none';
+                }
+            }
+
+            function editEvent(eventId) {
+                const event = state.events.find(e => e.id === eventId);
+                if (!event) return;
+
+                elements.modalTitle.textContent = 'Edit Event';
+                elements.eventId.value = event.id;
+                elements.eventTitle.value = event.title;
+                
+                const formattedDate = event.date.toISOString().split('T')[0];
+                elements.eventDate.value = formattedDate;
+                
+                if (event.endTime) {
+                    const hours = event.date.getHours().toString().padStart(2, '0');
+                    const minutes = event.date.getMinutes().toString().padStart(2, '0');
+                    elements.eventTime.value = `${hours}:${minutes}`;
+                } else {
+                    elements.eventTime.value = '';
+                }
+                
+                elements.eventDescription.value = event.description || '';
+                elements.eventType.value = event.type;
+                
+                Array.from(elements.eventParticipants.options).forEach(option => {
+                    option.selected = event.participants.includes(option.value);
+                });
+                
+                elements.eventProject.value = event.project || '';
+                
+                openModal();
+            }
+
+            // Event handlers
+            function handleAddEvent() {
+                console.log("Add Event button clicked!");
+                openModal();
+            }
+
+            function handleAddEventForDate() {
+                openModal(state.selectedDate);
+            }
+
+            function handleCalendarNavigation(direction) {
+                if (direction === 'prev') {
+                    state.currentDate.setMonth(state.currentDate.getMonth() - 1);
+                } else if (direction === 'next') {
+                    state.currentDate.setMonth(state.currentDate.getMonth() + 1);
+                } else if (direction === 'today') {
+                    state.currentDate = new Date();
+                    state.selectedDate = new Date();
+                }
+                renderCalendar();
+            }
+
+            function handleCalendarViewChange() {
+                console.log('Calendar view changed to:', elements.calendarView.value);
+            }
+
+            function handleFormSubmit(e) {
+                e.preventDefault();
+                
+                const eventId = elements.eventId.value;
+                const title = elements.eventTitle.value.trim();
+                const date = new Date(elements.eventDate.value);
+                const time = elements.eventTime.value;
+                const description = elements.eventDescription.value.trim();
+                const type = elements.eventType.value;
+                const participants = Array.from(elements.eventParticipants.selectedOptions).map(opt => opt.value);
+                const project = elements.eventProject.value;
+                
+                let originalEvent = null;
+                if (eventId) {
+                    originalEvent = state.events.find(e => e.id === eventId);
+                }
+
+                if (time) {
+                    const [hours, minutes] = time.split(':').map(Number);
+                    date.setHours(hours, minutes);
+                } else if (originalEvent && originalEvent.date && !time) {
+                    date.setHours(originalEvent.date.getHours(), originalEvent.date.getMinutes());
+                } else {
+                    date.setHours(0, 0, 0, 0); 
+                }
+                
+                let color = 'blue';
+                if (type === 'deadline') color = 'red';
+                if (type === 'meeting') color = 'blue';
+                if (type === 'reminder') color = 'purple';
+                if (type === 'event') color = 'green';
+                
+                if (eventId) {
+                    const index = state.events.findIndex(e => e.id === eventId);
+                    if (index !== -1) {
+                        state.events[index] = {
+                            ...state.events[index],
+                            title,
+                            date,
+                            description,
+                            type,
+                            participants,
+                            project,
+                            color
+                        };
+                    }
+                } else {
+                    const newEvent = {
+                        id: Date.now().toString(),
+                        title,
+                        date,
+                        description,
+                        type,
+                        participants,
+                        project,
+                        color
+                    };
+                    
+                    if (type === 'meeting' && !time) { 
+                        const endTime = new Date(date);
+                        endTime.setHours(endTime.getHours() + 1);
+                        newEvent.endTime = endTime;
+                    }
+                    
+                    state.events.push(newEvent);
+                }
+                
+                closeModal();
+                renderCalendar();
+                renderSelectedDateEvents();
+                renderUpcomingDeadlines();
+            }
+
+            function deleteEvent(eventId) {
+                if (confirm('Are you sure you want to delete this event?')) {
+                    state.events = state.events.filter(event => event.id !== eventId);
+                    renderCalendar();
+                    renderSelectedDateEvents();
+                    renderUpcomingDeadlines();
+                }
+            }
+
+            function updateCurrentDateTime() {
+                const now = new Date();
+                elements.currentDateTime.textContent = formatDate(now);
+            }
+
+            // Drag and drop functionality
+            let draggedEventId = null;
+
+            function addDragDropListeners() {
+                document.querySelectorAll('.event-item[draggable="true"], [data-event-id][draggable="true"]').forEach(eventEl => {
+                    eventEl.addEventListener('dragstart', handleDragStart);
+                });
+
+                document.querySelectorAll('.calendar-day[data-active="true"]').forEach(dayEl => {
+                    dayEl.addEventListener('dragover', handleDragOver);
+                    dayEl.addEventListener('dragleave', handleDragLeave);
+                    dayEl.addEventListener('drop', handleDrop);
+                });
+            }
+
+            function handleDragStart(e) {
+                draggedEventId = e.target.dataset.eventId;
+                e.dataTransfer.setData('text/plain', draggedEventId);
+                e.dataTransfer.effectAllowed = 'move';
+                e.target.classList.add('opacity-50'); 
+            }
+
+            function handleDragOver(e) {
+                e.preventDefault(); 
+                if (e.target.closest('.calendar-day[data-active="true"]')) {
+                    e.target.closest('.calendar-day').classList.add('drag-over');
+                }
+                e.dataTransfer.dropEffect = 'move';
+            }
+
+            function handleDragLeave(e) {
+                if (e.target.closest('.calendar-day.drag-over')) {
+                    e.target.closest('.calendar-day').classList.remove('drag-over');
+                }
+            }
+
+            function handleDrop(e) {
+                e.preventDefault();
+                if (e.target.closest('.calendar-day.drag-over')) {
+                    e.target.closest('.calendar-day').classList.remove('drag-over');
+                }
+
+                const droppedEventId = e.dataTransfer.getData('text/plain');
+                const targetDayElement = e.target.closest('.calendar-day[data-active="true"]');
+
+                if (droppedEventId && targetDayElement) {
+                    const targetDateString = targetDayElement.dataset.date; 
+                    const eventIndex = state.events.findIndex(event => event.id === droppedEventId);
+                    if (eventIndex !== -1) {
+                        const originalEvent = state.events[eventIndex];
+                        
+                        const [year, month, day] = targetDateString.split('-').map(Number);
+                        let newDate = new Date(year, month - 1, day); 
+
+                        const originalHours = originalEvent.date.getHours();
+                        const originalMinutes = originalEvent.date.getMinutes();
+                        const originalSeconds = originalEvent.date.getSeconds();
+                        const originalMilliseconds = originalEvent.date.getMilliseconds();
+
+                        newDate.setHours(originalHours, originalMinutes, originalSeconds, originalMilliseconds);
+
+                        state.events[eventIndex].date = newDate;
+
+                        if (originalEvent.endTime) {
+                            const duration = originalEvent.endTime.getTime() - originalEvent.date.getTime();
+                            state.events[eventIndex].endTime = new Date(newDate.getTime() + duration);
+                        }
+
+                        renderCalendar();
+                        renderSelectedDateEvents(); 
+                        renderUpcomingDeadlines(); 
+                    }
+                }
+                const draggedEl = document.querySelector(`[data-event-id="${draggedEventId}"]`);
+                if (draggedEl) {
+                    draggedEl.classList.remove('opacity-50');
+                }
+                draggedEventId = null; 
+            }
+
+            // Sidebar toggle functionality
+            function setupSidebarToggle() {
+                const sidebar = document.getElementById('sidebar');
+                const toggleButton = document.getElementById('sidebar-toggle');
+                const toggleIcon = toggleButton?.querySelector('svg');
+
+                if (sidebar && toggleButton && toggleIcon) {
+                    const toggleSidebar = () => {
+                        sidebar.classList.toggle('collapsed');
+                        toggleIcon.classList.toggle('rotate-180');
+                        
+                        if (sidebar.classList.contains('collapsed')) {
+                            localStorage.setItem('sidebarCollapsed', 'true');
+                        } else {
+                            localStorage.removeItem('sidebarCollapsed');
+                        }
+                    };
+
+                    if (localStorage.getItem('sidebarCollapsed') === 'true') {
+                        sidebar.classList.add('collapsed');
+                        toggleIcon.classList.add('rotate-180');
+                    }
+
+                    toggleButton.addEventListener('click', toggleSidebar);
+                }
+            }
+
+            // Initialize the application
+            function init() {
+                // Verify all required elements exist
+                for (const [key, element] of Object.entries(elements)) {
+                    if (!element && key !== 'deadlinesTimer') { // deadlinesTimer is optional
+                        console.error(`Element not found: ${key}`);
+                    }
+                }
+
+                // Set up event listeners
+                elements.addEventButton?.addEventListener('click', handleAddEvent);
+                elements.addEventForDateButton?.addEventListener('click', handleAddEventForDate);
+                elements.closeModalButton?.addEventListener('click', closeModal);
+                elements.cancelEventButton?.addEventListener('click', closeModal);
+                elements.eventForm?.addEventListener('submit', handleFormSubmit);
+                elements.prevMonthButton?.addEventListener('click', () => handleCalendarNavigation('prev'));
+                elements.nextMonthButton?.addEventListener('click', () => handleCalendarNavigation('next'));
+                elements.todayButton?.addEventListener('click', () => handleCalendarNavigation('today'));
+                elements.calendarView?.addEventListener('change', handleCalendarViewChange);
+                elements.addEventButton.addEventListener('click', () => {
+                    openModal(); 
+                });
+                
+                elements.addEventForDateButton.addEventListener('click', () => {
+                    openModal(state.selectedDate);
+                });
+                
+                elements.closeModalButton.addEventListener('click', closeModal);
+                elements.cancelEventButton.addEventListener('click', closeModal);
+                
+                elements.eventModal.addEventListener('click', (e) => {
+                    if (e.target === elements.eventModal) {
+                        closeModal();
+                    }
+                });
+                
+                elements.eventModal?.addEventListener('click', (e) => {
+                    if (e.target === elements.eventModal) {
+                        closeModal();
+                    }
+                });
+
+                // Initialize calendar
+                renderCalendar();
+                renderSelectedDateEvents();
+                renderUpcomingDeadlines();
+                updateCurrentDateTime();
+                
+                // Set up timers
+                state.timers.clock = setInterval(updateClock, 1000);
+                state.timers.eventsCheck = setInterval(checkCurrentEvents, 30000);
+                updateDeadlinesTimer();
+                
+                // Set up sidebar toggle
+                setupSidebarToggle();
+                addDragDropListeners();
+            }
+
+            // Clean up on page unload
+            window.addEventListener('beforeunload', () => {
+                clearInterval(state.timers.clock);
+                clearInterval(state.timers.deadlines);
+                clearInterval(state.timers.eventsCheck);
+            });
+
+            // Start the application
+            init();
+        });
+        </script>
+</body>
+</html>

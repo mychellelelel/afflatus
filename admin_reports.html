@@ -1,0 +1,1924 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project Management Tool - Reports</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/date-fns@2.29.3"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.4.0/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script> 
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.14/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+    <style>
+        #profile-dropdown-menu {
+            display: none;
+            position: absolute;
+            right: 0;
+            top: 100%;
+            background-color: white;
+            min-width: 160px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.1);
+            border-radius: 0.5rem;
+            z-index: 1000;
+            padding: 0.5rem 0;
+        }
+
+        #profile-dropdown-menu.show {
+            display: block;
+        }
+
+        #profile-dropdown-menu a {
+            display: flex;
+            align-items: center;
+            padding: 0.5rem 1rem;
+            color: #374151;
+            text-decoration: none;
+            font-size: 0.875rem;
+            transition: background-color 0.2s;
+        }
+
+        #profile-dropdown-menu a:hover {
+            background-color: #f3f4f6;
+        }
+
+        #profile-dropdown-menu svg {
+            width: 1rem;
+            height: 1rem;
+            margin-right: 0.75rem;
+        }
+
+        /* Table sorting indicators */
+        th.sorted-asc::after {
+            content: " ↑";
+            font-size: 0.75rem;
+        }
+
+        th.sorted-desc::after {
+            content: " ↓";
+            font-size: 0.75rem;
+        }
+
+        #sidebar.collapsed {
+            width: 5rem;
+            transition: width 0.3s ease;
+        }
+
+        #sidebar.collapsed .sidebar-text {
+            display: none;
+        }
+
+        #sidebar.collapsed .sidebar-icon {
+            margin-right: 0;
+        }
+
+        .rotate-180 {
+            transform: rotate(180deg);
+            transition: transform 0.3s ease;
+        }
+
+        #drillDownModal {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 0.5rem;
+            padding: 1.5rem;
+            z-index: 1000;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            max-width: 90%;
+            width: 500px;
+            max-height: 80vh;
+            overflow-y: auto;
+            display: none;
+        }
+
+        #drillDownModal.show {
+            display: block;
+        }
+
+        #drillDownModal h3 {
+            margin-top: 0;
+            margin-bottom: 1rem;
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: #111827;
+        }
+
+        #drillDownModal pre {
+            white-space: pre-wrap;
+            font-family: inherit;
+            margin: 0;
+            background-color: #f9fafb;
+            padding: 1rem;
+            border-radius: 0.375rem;
+            max-height: 50vh;
+            overflow-y: auto;
+        }
+
+        #drillDownModal button {
+            background-color: #3b82f6;
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 0.375rem;
+            cursor: pointer;
+            margin-top: 1rem;
+            transition: background-color 0.2s;
+        }
+
+        #drillDownModal button:hover {
+            background-color: #2563eb;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+            width: 100%;
+        }
+
+        @media (max-width: 1024px) {
+            .grid-cols-1.lg\:grid-cols-3 {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 768px) {
+            .grid-cols-1.md\:grid-cols-2.lg\:grid-cols-4 {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+            .grid-cols-1.lg\:grid-cols-3 {
+                grid-template-columns: 1fr;
+            }
+            
+            .chart-container {
+                height: 250px;
+            }
+        }
+
+        @media (max-width: 640px) {
+            .grid-cols-1.md\:grid-cols-2.lg\:grid-cols-4 {
+                grid-template-columns: 1fr;
+            }
+            
+            .flex.items-center.justify-between {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 1rem;
+            }
+            
+            .flex.space-x-3 {
+                width: 100%;
+                justify-content: space-between;
+            }
+        }
+
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(255, 255, 255, 0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+            display: none;
+        }
+
+        .loading-spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            border-radius: 50%;
+            border-top: 4px solid #3b82f6;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        @media print {
+            nav, header, #sidebar, .loading-overlay, #tableSearchInput, #export-pdf, 
+            #export-excel, #print-report, [aria-label="Report type filter"],
+            [aria-label="Date range filter"] {
+                display: none !important;
+            }
+            
+            body, #root {
+                background: white !important;
+                height: auto !important;
+                overflow: visible !important;
+            }
+            
+            .grid-cols-1, .grid-cols-2, .grid-cols-3, .grid-cols-4 {
+                grid-template-columns: 1fr !important;
+                gap: 1rem !important;
+            }
+            
+            .chart-container {
+                height: 300px !important;
+                page-break-inside: avoid;
+            }
+            
+            main {
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            
+            table {
+                width: 100% !important;
+            }
+        }
+
+        .sidebar-collapsed .sidebar-text {
+            display: none;
+        }
+        .sidebar-collapsed .sidebar-icon {
+            margin-right: 0 !important;
+            margin-left: auto !important;
+            margin-right: auto !important;
+        }
+        .sidebar-collapsed .sidebar-logo {
+            display: none;
+        }
+        .sidebar-collapsed .sidebar-toggle-icon {
+            transform: rotate(180deg);
+        }
+        .sidebar-collapsed {
+            width: 5rem; /* Equivalent to w-20 */
+        }
+        .sidebar-expanded {
+            width: 16rem; /* Equivalent to w-64 */
+        }
+    </style>
+</head>
+<body>
+    <div id="root">
+        <div class="loading-overlay">
+            <div class="loading-spinner"></div>
+        </div>
+        
+        <div class="flex h-screen bg-gray-50">
+           <aside id="sidebar" class="bg-white border-r border-gray-200 transition-all duration-300 flex flex-col sidebar-expanded" aria-label="Main Sidebar Navigation">
+                <div class="p-4 border-b border-gray-200">
+                    <div class="flex items-center justify-between">
+                        <h1 class="text-xl font-bold text-gray-900 sidebar-logo">ProjectHub</h1>
+                        <button id="sidebar-toggle" class="p-1 rounded-lg hover:bg-gray-100 transition-colors">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-left w-5 h-5 text-gray-600 sidebar-toggle-icon">
+                                <path d="m15 18-6-6 6-6"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                <nav class="flex-1 p-4 space-y-1">
+                    <a class="flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors text-gray-700 hover:bg-gray-100" href="admin_dashboard.html">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-layout-dashboard w-5 h-5 mr-3 sidebar-icon">
+                            <rect width="7" height="9" x="3" y="3" rx="1"></rect>
+                            <rect width="7" height="5" x="14" y="3" rx="1"></rect>
+                            <rect width="7" height="9" x="14" y="12" rx="1"></rect>
+                            <rect width="7" height="5" x="3" y="16" rx="1"></rect>
+                        </svg>
+                        <span class="sidebar-text">Dashboard</span>
+                    </a>
+                    <a class="flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors text-gray-700 hover:bg-gray-100" href="admin_projects.html">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-folder-open w-5 h-5 mr-3 sidebar-icon">
+                            <path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"></path>
+                        </svg>
+                        <span class="sidebar-text">Projects</span>
+                    </a>
+                    <a class="flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors text-gray-700 hover:bg-gray-100" href="admin_employee.html">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-users w-5 h-5 mr-3 sidebar-icon">
+                            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="9" cy="7" r="4"></circle>
+                            <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+                            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                        </svg>
+                        <span class="sidebar-text">Employees</span>
+                    </a>
+                    <a class="flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors text-gray-700 hover:bg-gray-100" href="admin_calendar.html">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-calendar w-5 h-5 mr-3 sidebar-icon">
+                            <path d="M8 2v4"></path>
+                            <path d="M16 2v4"></path>
+                            <rect width="18" height="18" x="3" y="4" rx="2"></rect>
+                            <path d="M3 10h18"></path>
+                        </svg>
+                        <span class="sidebar-text">Calendar</span>
+                    </a>
+                    <a class="flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors bg-blue-50 text-blue-700 border-r-2 border-blue-700 active" href="admin_reports.html" aria-current="page">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-bar-chart3 w-5 h-5 mr-3 sidebar-icon">
+                            <path d="M3 3v18h18"></path>
+                            <path d="M18 17V9"></path>
+                            <path d="M13 17V5"></path>
+                            <path d="M8 17v-3"></path>
+                        </svg>
+                        <span class="sidebar-text">Reports</span>
+                    </a>
+                    <a class="flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors text-gray-700 hover:bg-gray-100" href="admin_files.html">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-text w-5 h-5 mr-3 sidebar-icon">
+                            <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path>
+                            <path d="M14 2v4a2 2 0 0 0 2 2h4"></path>
+                            <path d="M10 9H8"></path>
+                            <path d="M16 13H8"></path>
+                            <path d="M16 17H8"></path>
+                        </svg>
+                        <span class="sidebar-text">Files</span>
+                    </a>
+                </nav>
+           </aside>
+
+            <div class="flex-1 flex flex-col overflow-hidden">
+                <header class="bg-white border-b border-gray-200 px-6 py-4">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center space-x-4">
+                            <div class="relative">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5">
+                                    <circle cx="11" cy="11" r="8"></circle>
+                                    <path d="m21 21-4.3-4.3"></path>
+                                </svg>
+                                <input type="text" placeholder="Search projects, employees..." class="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 w-80">
+                            </div>
+                        </div>
+                        <div class="flex items-center space-x-4">
+                            <div id="currentDateTime" class="text-sm text-gray-600"></div>
+                            <div class="relative">
+                                <button class="relative p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-bell w-5 h-5">
+                                        <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path>
+                                        <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path>
+                                    </svg>
+                                    <span class="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">2</span>
+                                </button>
+                            </div>
+                            <div class="relative">
+                                <button id="profile-menu-toggle" class="flex items-center space-x-2 p-2 rounded-full hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer">
+                                    <img src="https://api.dicebear.com/7.x/initials/svg?seed=JD" alt="Profile" class="w-8 h-8 rounded-full">
+                                    <span class="font-medium text-gray-800 hidden md:block">John Doe</span>
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down text-gray-500">
+                                        <path d="m6 9 6 6 6-6"></path>
+                                    </svg>
+                                </button>
+
+                                <div id="profile-dropdown-menu" class="hidden">
+                                    <a href="#" class="flex items-center">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-user">
+                                            <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path>
+                                            <circle cx="12" cy="7" r="4"></circle>
+                                        </svg>
+                                        <span>My Profile</span>
+                                    </a>
+                                    <a href="settings.html" class="flex items-center">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-settings">
+                                            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path>
+                                            <circle cx="12" cy="12" r="3"></circle>
+                                        </svg>
+                                        <span>Settings</span>
+                                    </a>
+                                    <a href="login.html" id="logout-button" class="flex items-center">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-log-out">
+                                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                                            <polyline points="16 17 21 12 16 7"></polyline>
+                                            <line x1="21" x2="9" y1="12" y2="12"></line>
+                                        </svg>
+                                        <span>Logout</span>
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </header>
+
+                <main class="flex-1 overflow-y-auto p-6">
+                    <div class="space-y-6">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h1 class="text-2xl font-bold text-gray-900">Reports & Analytics</h1>
+                                <p class="text-gray-600">Track performance and generate insights</p>
+                            </div>
+                            <div class="flex space-x-3">
+                                <button id="export-pdf" class="inline-flex items-center justify-center rounded-lg font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 focus:ring-blue-500 px-4 py-2 text-sm">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-download w-4 h-4 mr-2">
+                                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                        <polyline points="7 10 12 15 17 10"></polyline>
+                                        <line x1="12" x2="12" y1="15" y2="3"></line>
+                                    </svg>
+                                    Export PDF
+                                </button>
+                                <button id="export-excel" class="inline-flex items-center justify-center rounded-lg font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 focus:ring-blue-500 px-4 py-2 text-sm">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-download w-4 h-4 mr-2">
+                                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                        <polyline points="7 10 12 15 17 10"></polyline>
+                                        <line x1="12" x2="12" y1="15" y2="3"></line>
+                                    </svg>
+                                    Export Excel
+                                </button>
+                                <button id="print-report" class="inline-flex items-center justify-center rounded-lg font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 focus:ring-blue-500 px-4 py-2 text-sm">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-printer w-4 h-4 mr-2">
+                                        <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                                        <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                                        <rect width="12" height="8" x="6" y="14"></rect>
+                                    </svg>
+                                    Print Report
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center space-x-4">
+                            <div class="flex items-center space-x-2">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-filter w-4 h-4 text-gray-500">
+                                    <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+                                </svg>
+                                <select id="reportTypeFilter" class="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" aria-label="Report type filter">
+                                    <option value="overview">Overview</option>
+                                    <option value="projects">Projects</option>
+                                    <option value="projects-status">Project Status</option>
+                                    <option value="projects-progress">Project Progress</option>
+                                    <option value="projects-budget">Project Budget</option>
+                                    <option value="projects-timeline">Project Timeline</option>
+                                    <option value="employees">Employees</option>
+                                    <option value="financial">Financial</option>
+                                </select>
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-calendar w-4 h-4 text-gray-500">
+                                    <path d="M8 2v4"></path>
+                                    <path d="M16 2v4"></path>
+                                    <rect width="18" height="18" x="3" y="4" rx="2"></rect>
+                                    <path d="M3 10h18"></path>
+                                </svg>
+                                <select id="dateRangeFilter" class="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" aria-label="Date range filter">
+                                    <option value="7">Last 7 days</option>
+                                    <option value="30">Last 30 days</option>
+                                    <option value="90">Last 3 months</option>
+                                    <option value="365">Last year</option>
+                                    <option value="custom">Custom range</option>
+                                </select>
+                            </div>
+                            <!-- Custom Date Range Inputs (initially hidden) -->
+                            <div id="customDateRangeInputs" class="flex items-center space-x-2" style="display: none;">
+                                <input type="date" id="startDateFilter" class="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" aria-label="Start Date">
+                                <input type="date" id="endDateFilter" class="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" aria-label="End Date">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <p class="text-sm font-medium text-gray-600">Total Projects</p>
+                                <p id="total-projects" class="text-2xl font-bold text-gray-900">3</p>
+                                        <div class="flex items-center mt-1 text-sm text-green-600">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trending-up w-4 h-4 mr-1">
+                                                <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline>
+                                                <polyline points="16 7 22 7 22 13"></polyline>
+                                            </svg>
+                                            <span>+12% from last month</span>
+                                        </div>
+                                    </div>
+                                    <div class="p-3 bg-blue-500 rounded-lg">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-folder-open w-6 h-6 text-white">
+                                            <path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"></path>
+                                        </svg>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <p class="text-sm font-medium text-gray-600">Total Members</p>
+                                        <p id="total-members" class="text-2xl font-bold text-gray-900">0</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <p class="text-sm font-medium text-gray-600">Completed Tasks</p>
+                                        <p id="completed-tasks" class="text-2xl font-bold text-gray-900">0</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <p class="text-sm font-medium text-gray-600">Completion Rate</p>
+                                        <p class="text-2xl font-bold text-gray-900">33%</p>
+                                        <div class="flex items-center mt-1 text-sm text-green-600">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trending-up w-4 h-4 mr-1">
+                                                <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline>
+                                                <polyline points="16 7 22 7 22 13"></polyline>
+                                            </svg>
+                                            <span>+5% from last month</span>
+                                        </div>
+                                    </div>
+                                    <div class="p-3 bg-green-500 rounded-lg">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-bar-chart3 w-6 h-6 text-white">
+                                            <path d="M3 3v18h18"></path>
+                                            <path d="M18 17V9"></path>
+                                            <path d="M13 17V5"></path>
+                                            <path d="M8 17v-3"></path>
+                                        </svg>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <p class="text-sm font-medium text-gray-600">Active Projects</p>
+                                <p id="active-projects" class="text-2xl font-bold text-gray-900">1</p>
+                                        <div class="flex items-center mt-1 text-sm text-red-600">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trending-down w-4 h-4 mr-1">
+                                                <polyline points="22 17 13.5 8.5 8.5 13.5 2 7"></polyline>
+                                                <polyline points="16 17 22 17 22 11"></polyline>
+                                            </svg>
+                                            <span>-2% from last month</span>
+                                        </div>
+                                    </div>
+                                    <div class="p-3 bg-orange-500 rounded-lg">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trending-up w-6 h-6 text-white">
+                                            <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline>
+                                            <polyline points="16 7 22 7 22 13"></polyline>
+                                        </svg>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <p class="text-sm font-medium text-gray-600">Total Budget</p>
+                                        <p class="text-2xl font-bold text-gray-900">$195,000</p>
+                                        <div class="flex items-center mt-1 text-sm text-green-600">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trending-up w-4 h-4 mr-1">
+                                                <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline>
+                                                <polyline points="16 7 22 7 22 13"></polyline>
+                                            </svg>
+                                            <span>+8% from last month</span>
+                                        </div>
+                                    </div>
+                                    <div class="p-3 bg-purple-500 rounded-lg">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-users w-6 h-6 text-white">
+                                            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                                            <circle cx="9" cy="7" r="4"></circle>
+                                            <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+                                            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                                        </svg>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- New KPIs -->
+                            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <p class="text-sm font-medium text-gray-600">Overdue Projects</p>
+                                <p id="upcoming-milestones" class="text-2xl font-bold text-gray-900" id="overdueProjectsCount">0</p>
+                                        <div class="flex items-center mt-1 text-sm text-red-600">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-alert-triangle w-4 h-4 mr-1">
+                                                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                                                <line x1="12" y1="9" x2="12" y2="13"></line>
+                                                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                                            </svg>
+                                            <span>Action required</span>
+                                        </div>
+                                    </div>
+                                    <div class="p-3 bg-red-500 rounded-lg">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-clock w-6 h-6 text-white">
+                                            <circle cx="12" cy="12" r="10"></circle>
+                                            <polyline points="12 6 12 12 16 14"></polyline>
+                                        </svg>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <p class="text-sm font-medium text-gray-600">Tasks Completed This Week</p>
+                                        <p class="text-2xl font-bold text-gray-900" id="tasksCompletedThisWeek">0</p>
+                                        <div class="flex items-center mt-1 text-sm text-green-600">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check-circle w-4 h-4 mr-1">
+                                                <path d="M22 11.08V12a10 10 0 1 1-5.93-8.5"></path>
+                                                <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                                            </svg>
+                                            <span>On track</span>
+                                        </div>
+                                    </div>
+                                    <div class="p-3 bg-green-500 rounded-lg">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-clipboard-check w-6 h-6 text-white">
+                                            <rect width="8" height="4" x="8" y="2" rx="1" ry="1"></rect>
+                                            <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+                                            <path d="m9 14 2 2 4-4"></path>
+                                        </svg>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <p class="text-sm font-medium text-gray-600">Most Active Team Member</p>
+                                        <p class="text-2xl font-bold text-gray-900" id="mostActiveTeamMember">N/A</p>
+                                        <div class="flex items-center mt-1 text-sm text-gray-600">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-user-check w-4 h-4 mr-1">
+                                                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                                                <circle cx="9" cy="7" r="4"></circle>
+                                                <polyline points="16 11 18 13 22 9"></polyline>
+                                            </svg>
+                                            <span>Based on task completion</span>
+                                        </div>
+                                    </div>
+                                    <div class="p-3 bg-purple-500 rounded-lg">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-award w-6 h-6 text-white">
+                                            <circle cx="12" cy="8" r="7"></circle>
+                                            <polyline points="8.21 13.89 7 22 12 18 17 22 15.79 13.89"></polyline>
+                                        </svg>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <p class="text-sm font-medium text-gray-600">Budget Utilization</p>
+                                        <p class="text-2xl font-bold text-gray-900" id="budgetUtilization">0%</p>
+                                        <div class="flex items-center mt-1 text-sm text-blue-600">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-dollar-sign w-4 h-4 mr-1">
+                                                <line x1="12" y1="1" x2="12" y2="23"></line>
+                                                <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+                                            </svg>
+                                            <span>of total budget</span>
+                                        </div>
+                                    </div>
+                                    <div class="p-3 bg-blue-500 rounded-lg">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-pie-chart w-6 h-6 text-white">
+                                            <path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path>
+                                            <path d="M22 12A10 10 0 0 0 12 2v10z"></path>
+                                        </svg>
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- End New KPIs -->
+
+                        </div>
+
+                        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                                <div class="border-b border-gray-200 pb-4 mb-4">
+                                    <h3 class="text-lg font-semibold text-gray-900">Project Status Distribution</h3>
+                                </div>
+                                <div class="chart-container">
+                                    <canvas id="projectStatusChart" aria-label="Project Status Distribution Chart" role="img"></canvas>
+                                </div>
+                            </div>
+                            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                                <div class="border-b border-gray-200 pb-4 mb-4">
+                                    <h3 class="text-lg font-semibold text-gray-900">Team Performance</h3>
+                                </div>
+                                <div class="chart-container">
+                                    <canvas id="teamPerformanceChart" aria-label="Team Performance Chart" role="img"></canvas>
+                                </div>
+                            </div>
+                            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                                <div class="border-b border-gray-200 pb-4 mb-4">
+                                    <h3 class="text-lg font-semibold text-gray-900">Budget Allocation</h3>
+                                </div>
+                                <div class="chart-container">
+                                    <canvas id="budgetAllocationChart" aria-label="Budget Allocation Chart" role="img"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-6">
+                            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                                <div class="border-b border-gray-200 pb-4 mb-4">
+                                    <h3 class="text-lg font-semibold text-gray-900">Deadlines</h3>
+                                </div>
+                                <div class="chart-container">
+                                    <canvas id="timelineChart" aria-label="Timeline Chart" role="img"></canvas>
+                                </div>
+                            </div>
+                            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                                <div class="border-b border-gray-200 pb-4 mb-4">
+                                    <h3 class="text-lg font-semibold text-gray-900">Project Progress Over Time</h3>
+                                </div>
+                                <div class="chart-container">
+                                    <canvas id="progressLineChart" aria-label="Progress Line Chart" role="img"></canvas>
+                                </div>
+                            </div>
+                            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                                <div class="border-b border-gray-200 pb-4 mb-4">
+                                    <h3 class="text-lg font-semibold text-gray-900">Team Skill Assessments</h3>
+                                </div>
+                                <div class="chart-container">
+                                    <canvas id="skillRadarChart" aria-label="Skill Radar Chart" role="img"></canvas>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                            <div class="border-b border-gray-200 pb-4 mb-4">
+                                <h3 class="text-lg font-semibold text-gray-900">Project Performance</h3>
+                            </div>
+                            <div class="overflow-x-auto">
+                                <input type="text" id="tableSearchInput" placeholder="Search projects..." class="mb-2 px-3 py-2 border border-gray-300 rounded-lg w-full max-w-xs focus:ring-2 focus:ring-blue-500 focus:border-blue-500" aria-label="Search projects" />
+                                <table id="projectPerformanceTable" class="w-full">
+                                    <thead>
+                                        <tr class="border-b border-gray-200">
+                                            <th class="text-left py-3 px-4 font-medium text-gray-700 cursor-pointer" data-sort="project">Project</th>
+                                            <th class="text-left py-3 px-4 font-medium text-gray-700 cursor-pointer" data-sort="status">Status</th>
+                                            <th class="text-left py-3 px-4 font-medium text-gray-700 cursor-pointer" data-sort="progress">Progress</th>
+                                            <th class="text-left py-3 px-4 font-medium text-gray-700 cursor-pointer" data-sort="budget">Budget</th>
+                                            <th class="text-left py-3 px-4 font-medium text-gray-700 cursor-pointer" data-sort="deadline">Deadline</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr class="border-b border-gray-100 hover:bg-gray-50">
+                                            <td class="py-3 px-4" data-project="Website Redesign">
+                                                <div>
+                                                    <p class="font-medium text-gray-900">Website Redesign</p>
+                                                    <p class="text-sm text-gray-600">3 members</p>
+                                                </div>
+                                            </td>
+                                            <td class="py-3 px-4" data-status="in progress">
+                                                <span class="inline-flex items-center font-medium rounded-full bg-blue-100 text-blue-800 px-2 py-1 text-xs">in progress</span>
+                                            </td>
+                                            <td class="py-3 px-4" data-progress="65">
+                                                <div class="flex items-center space-x-2">
+                                                    <div class="w-16 bg-gray-200 rounded-full h-2">
+                                                        <div class="bg-blue-600 h-2 rounded-full" style="width: 65%;"></div>
+                                                    </div>
+                                                    <span class="text-sm text-gray-600">65%</span>
+                                                </div>
+                                            </td>
+                                            <td class="py-3 px-4 text-gray-900" data-budget="50000">$50,000</td>
+                                            <td class="py-3 px-4 text-gray-600" data-deadline="2024-03-31">Mar 31, 2024</td>
+                                        </tr>
+                                        <tr class="border-b border-gray-100 hover:bg-gray-50">
+                                            <td class="py-3 px-4" data-project="Mobile App Development">
+                                                <div>
+                                                    <p class="font-medium text-gray-900">Mobile App Development</p>
+                                                    <p class="text-sm text-gray-600">2 members</p>
+                                                </div>
+                                            </td>
+                                            <td class="py-3 px-4" data-status="planning">
+                                                <span class="inline-flex items-center font-medium rounded-full bg-gray-100 text-gray-800 px-2 py-1 text-xs">planning</span>
+                                            </td>
+                                            <td class="py-3 px-4" data-progress="15">
+                                                <div class="flex items-center space-x-2">
+                                                    <div class="w-16 bg-gray-200 rounded-full h-2">
+                                                        <div class="bg-blue-600 h-2 rounded-full" style="width: 15%;"></div>
+                                                    </div>
+                                                    <span class="text-sm text-gray-600">15%</span>
+                                                </div>
+                                            </td>
+                                            <td class="py-3 px-4 text-gray-900" data-budget="120000">$120,000</td>
+                                            <td class="py-3 px-4 text-gray-600" data-deadline="2024-08-30">Aug 30, 2024</td>
+                                        </tr>
+                                        <tr class="border-b border-gray-100 hover:bg-gray-50">
+                                            <td class="py-3 px-4" data-project="Marketing Campaign Q1">
+                                                <div>
+                                                    <p class="font-medium text-gray-900">Marketing Campaign Q1</p>
+                                                    <p class="text-sm text-gray-600">1 member</p>
+                                                </div>
+                                            </td>
+                                            <td class="py-3 px-4" data-status="completed">
+                                                <span class="inline-flex items-center font-medium rounded-full bg-green-100 text-green-800 px-2 py-1 text-xs">completed</span>
+                                            </td>
+                                            <td class="py-3 px-4" data-progress="100">
+                                                <div class="flex items-center space-x-2">
+                                                    <div class="w-16 bg-gray-200 rounded-full h-2">
+                                                        <div class="bg-blue-600 h-2 rounded-full" style="width: 100%;"></div>
+                                                    </div>
+                                                    <span class="text-sm text-gray-600">100%</span>
+                                                </div>
+                                            </td>
+                                            <td class="py-3 px-4 text-gray-900" data-budget="25000">$25,000</td>
+                                            <td class="py-3 px-4 text-gray-600" data-deadline="2024-01-31">Jan 31, 2024</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </main>
+            </div>
+        </div>
+    </div>
+
+    <!-- Drill Down Modal -->
+    <div id="drillDownModal">
+        <h3 id="modalTitle"></h3>
+        <pre id="modalContent"></pre>
+        <div class="mt-4 flex justify-end">
+            <button id="closeDrillDownModal" class="px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600 transition-colors">
+                Close
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE_URL = 'http://localhost/pmt/api/reports.php';
+        async function fetchReportData() {
+            try {
+                const response = await fetch(API_BASE_URL);
+                const text = await response.text();
+                try {
+                    const data = JSON.parse(text);
+                    document.getElementById('total-projects').textContent = data.total_projects;
+                    document.getElementById('active-projects').textContent = data.active_projects;
+                    document.getElementById('completed-tasks').textContent = data.completed_tasks;
+                    document.getElementById('upcoming-milestones').textContent = data.upcoming_milestones;
+                    document.getElementById('total-members').textContent = data.total_members;
+                } catch (jsonError) {
+                    console.error('Error parsing report data JSON:', jsonError);
+                    console.error('Response text:', text);
+                }
+            } catch (error) {
+                console.error('Error fetching report data:', error);
+            }
+        }
+        // Fetch report data on page load
+        document.addEventListener('DOMContentLoaded', fetchReportData);
+        
+        const state = {
+            timers: {
+                clock: null
+            },
+            elements: {
+                currentDateTime: document.getElementById('currentDateTime'),
+                profileToggle: document.getElementById('profile-menu-toggle'),
+                dropdownMenu: document.getElementById('profile-dropdown-menu'),
+                logoutButton: document.getElementById('logout-button'),
+                sidebar: document.getElementById('sidebar'),
+                sidebarToggle: document.getElementById('sidebar-toggle'),
+                exportPdfBtn: document.getElementById('export-pdf'),
+                exportExcelBtn: document.getElementById('export-excel'),
+                printReportBtn: document.getElementById('print-report'), // Added print button reference
+                reportTypeFilter: document.getElementById('reportTypeFilter'),
+                dateRangeFilter: document.getElementById('dateRangeFilter'),
+                customDateRangeInputs: document.getElementById('customDateRangeInputs'),
+                startDateFilter: document.getElementById('startDateFilter'),
+                endDateFilter: document.getElementById('endDateFilter'),
+                tableSearchInput: document.getElementById('tableSearchInput'),
+                projectPerformanceTable: document.getElementById('projectPerformanceTable'),
+                modal: document.getElementById('drillDownModal'),
+                modalTitle: document.getElementById('modalTitle'),
+                modalContent: document.getElementById('modalContent'),
+                closeModalBtn: document.getElementById('closeDrillDownModal'),
+                loadingOverlay: document.querySelector('.loading-overlay')
+            },
+            charts: {},
+            tableData: []
+        };
+
+        // Utility functions
+        const utils = {
+            // Format date with options
+            formatDate: (date, options = {}) => {
+                const defaults = {
+                    year: 'numeric',
+                    month: 'short',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: true
+                };
+                return date.toLocaleString('en-US', { ...defaults, ...options });
+            },
+
+            // Debounce function to limit rapid calls
+            debounce: (func, delay) => {
+                let timeoutId;
+                return function(...args) {
+                    clearTimeout(timeoutId);
+                    timeoutId = setTimeout(() => func.apply(this, args), delay);
+                };
+            },
+
+            // Load external scripts dynamically
+            loadScript: (url, callback) => {
+                const script = document.createElement('script');
+                script.src = url;
+                script.onload = callback;
+                script.onerror = () => console.error(`Failed to load script: ${url}`);
+                document.body.appendChild(script);
+            },
+
+            // Show notification to user
+            notify: (message, type = 'info') => {
+                const colors = {
+                    info: 'bg-blue-500',
+                    success: 'bg-green-500',
+                    warning: 'bg-yellow-500',
+                    error: 'bg-red-500'
+                };
+                
+                const notification = document.createElement('div');
+                notification.className = `fixed top-4 right-4 text-white px-4 py-2 rounded-md shadow-md ${colors[type]} transition-opacity duration-300 opacity-0`;
+                notification.textContent = message;
+                document.body.appendChild(notification);
+                
+                setTimeout(() => notification.classList.add('opacity-100'), 10);
+                setTimeout(() => {
+                    notification.classList.remove('opacity-100');
+                    setTimeout(() => notification.remove(), 300);
+                }, 3000);
+            },
+
+            // Show loading overlay
+            showLoading: () => {
+                if (state.elements.loadingOverlay) {
+                    state.elements.loadingOverlay.style.display = 'flex';
+                }
+            },
+
+            // Hide loading overlay
+            hideLoading: () => {
+                if (state.elements.loadingOverlay) {
+                    state.elements.loadingOverlay.style.display = 'none';
+                }
+            },
+            
+            printReport: () => {
+                window.print();
+            }
+        };
+
+        // Clock functionality
+        const clock = {
+            update: () => {
+                const now = new Date();
+                if (state.elements.currentDateTime) {
+                    state.elements.currentDateTime.textContent = utils.formatDate(now);
+                }
+            },
+            
+            start: () => {
+                clock.update();
+                state.timers.clock = setInterval(clock.update, 1000);
+            },
+            
+            stop: () => {
+                if (state.timers.clock) {
+                    clearInterval(state.timers.clock);
+                }
+            }
+        };
+
+        // Profile dropdown functionality
+        const profileDropdown = {
+            init: () => {
+                if (!state.elements.profileToggle || !state.elements.dropdownMenu) return;
+
+                // Toggle dropdown visibility
+                state.elements.profileToggle.addEventListener('click', (event) => {
+                    event.stopPropagation();
+                    state.elements.dropdownMenu.classList.toggle('show');
+                });
+
+                // Close dropdown when clicking outside
+                document.addEventListener('click', (event) => {
+                    if (!state.elements.dropdownMenu.contains(event.target) && 
+                        !state.elements.profileToggle.contains(event.target)) {
+                        state.elements.dropdownMenu.classList.remove('show');
+                    }
+                });
+
+                // Logout functionality
+                if (state.elements.logoutButton) {
+                    state.elements.logoutButton.addEventListener('click', (event) => {
+                        event.preventDefault();
+                        // Add any logout cleanup here
+                        window.location.href = 'login.html';
+                    });
+                }
+            }
+        };
+
+        // Sidebar functionality
+        const sidebar = {
+            init: () => {
+                if (!state.elements.sidebar || !state.elements.sidebarToggle) return;
+
+                const toggleIcon = state.elements.sidebarToggle.querySelector('svg');
+                const sidebarTexts = state.elements.sidebar.querySelectorAll('.sidebar-text');
+                const sidebarIcons = state.elements.sidebar.querySelectorAll('.sidebar-icon');
+                const sidebarLogo = state.elements.sidebar.querySelector('h1');
+
+                const toggle = () => {
+                    state.elements.sidebar.classList.toggle('sidebar-collapsed');
+                    state.elements.sidebar.classList.toggle('sidebar-expanded');
+                    toggleIcon.classList.toggle('rotate-180');
+
+                    sidebarTexts.forEach(el => {
+                        el.classList.toggle('hidden');
+                    });
+                    sidebarIcons.forEach(el => {
+                        el.classList.toggle('mr-3');
+                        el.classList.toggle('mx-auto');
+                    });
+                    sidebarLogo.classList.toggle('hidden');
+
+                    if (state.elements.sidebar.classList.contains('sidebar-collapsed')) {
+                        localStorage.setItem('sidebarCollapsed', 'true');
+                    } else {
+                        localStorage.removeItem('sidebarCollapsed');
+                    }
+                };
+
+                // Initialize based on saved state
+                if (localStorage.getItem('sidebarCollapsed') === 'true') {
+                    state.elements.sidebar.classList.add('sidebar-collapsed');
+                    state.elements.sidebar.classList.remove('sidebar-expanded');
+                    toggleIcon.classList.add('rotate-180');
+                    sidebarTexts.forEach(el => {
+                        el.classList.add('hidden');
+                    });
+                    sidebarIcons.forEach(el => {
+                        el.classList.remove('mr-3');
+                        el.classList.add('mx-auto');
+                    });
+                    sidebarLogo.classList.add('hidden');
+                }
+
+                state.elements.sidebarToggle.addEventListener('click', toggle);
+            }
+        };
+
+        // Chart functionality
+        const charts = {
+            init: () => {
+                const projectStatusCtx = document.getElementById("projectStatusChart")?.getContext("2d");
+                const teamPerformanceCtx = document.getElementById("teamPerformanceChart")?.getContext("2d");
+                const budgetAllocationCtx = document.getElementById("budgetAllocationChart")?.getContext("2d");
+                const timelineCtx = document.getElementById("timelineChart")?.getContext("2d");
+                const progressLineCtx = document.getElementById("progressLineChart")?.getContext("2d");
+                const skillRadarCtx = document.getElementById("skillRadarChart")?.getContext("2d");
+
+                if (!projectStatusCtx || !teamPerformanceCtx || !budgetAllocationCtx || !timelineCtx || !progressLineCtx || !skillRadarCtx) {
+                    console.warn('Chart contexts not found');
+                    return;
+                }
+
+                // Project Status Chart
+                state.charts.projectStatus = new Chart(projectStatusCtx, {
+                    type: "doughnut",
+                    data: {
+                        labels: ["Planning", "In Progress", "Completed", "On Hold"],
+                        datasets: [{
+                            label: "Projects",
+                            data: [1, 1, 1, 0], // Example data
+                            backgroundColor: [
+                                "rgba(107, 114, 128, 0.7)", // gray-500
+                                "rgba(59, 130, 246, 0.7)", // blue-500
+                                "rgba(34, 197, 94, 0.7)", // green-500
+                                "rgba(234, 179, 8, 0.7)", // yellow-500
+                            ],
+                            borderColor: [
+                                "rgba(107, 114, 128, 1)",
+                                "rgba(59, 130, 246, 1)",
+                                "rgba(34, 197, 94, 1)",
+                                "rgba(234, 179, 8, 1)",
+                            ],
+                            borderWidth: 1,
+                        }],
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: "bottom",
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        return `${context.label}: ${context.parsed} project${context.parsed !== 1 ? 's' : ''}`;
+                                    }
+                                }
+                            },
+                        },
+                    },
+                });
+
+                // Team Performance Chart
+                state.charts.teamPerformance = new Chart(teamPerformanceCtx, {
+                    type: "bar",
+                    data: {
+                        labels: ["Engineering", "Design", "Marketing"],
+                        datasets: [{
+                            label: "Members",
+                            data: [3, 1, 1],
+                            backgroundColor: [
+                                "rgba(59, 130, 246, 0.7)",
+                                "rgba(59, 130, 246, 0.7)",
+                                "rgba(59, 130, 246, 0.7)",
+                            ],
+                            borderColor: [
+                                "rgba(59, 130, 246, 1)",
+                                "rgba(59, 130, 246, 1)",
+                                "rgba(59, 130, 246, 1)",
+                            ],
+                            borderWidth: 1,
+                        }],
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: {
+                                    precision: 0
+                                }
+                            },
+                        },
+                        plugins: {
+                            legend: {
+                                display: false,
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        return `${context.parsed} member${context.parsed !== 1 ? 's' : ''}`;
+                                    }
+                                }
+                            },
+                        },
+                    },
+                });
+
+                // Budget Allocation Chart
+                state.charts.budgetAllocation = new Chart(budgetAllocationCtx, {
+                    type: "pie",
+                    data: {
+                        labels: ["Website Redesign", "Mobile App Development", "Marketing Campaign Q1"],
+                        datasets: [{
+                            label: "Budget Allocation",
+                            data: [50000, 120000, 25000],
+                            backgroundColor: [
+                                "rgba(59, 130, 246, 0.7)",
+                                "rgba(34, 197, 94, 0.7)",
+                                "rgba(234, 179, 8, 0.7)",
+                            ],
+                            borderColor: [
+                                "rgba(59, 130, 246, 1)",
+                                "rgba(34, 197, 94, 1)",
+                                "rgba(234, 179, 8, 1)",
+                            ],
+                            borderWidth: 1,
+                        }],
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: "bottom",
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        return `${context.label}: $${context.raw.toLocaleString()}`;
+                                    }
+                                }
+                            },
+                        },
+                    },
+                });
+
+                // Timeline Chart Configuration
+                state.charts.timeline = new Chart(timelineCtx, {
+                    type: 'bar',
+                    data: {
+                        labels: ['Website Redesign', 'Mobile App Development', 'Marketing Campaign Q1'],
+                        datasets: [{
+                            label: 'Deadline',
+                            data: [
+                                new Date('2024-03-31').getTime(),
+                                new Date('2024-08-30').getTime(),
+                                new Date('2024-01-31').getTime()
+                            ],
+                            backgroundColor: 'rgba(59, 130, 246, 0.7)'
+                        }]
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            x: {
+                                type: 'time',
+                                time: {
+                                    parser: 'yyyy-MM-dd', // Explicit parser format
+                                    tooltipFormat: 'MMM d, yyyy',
+                                    unit: 'month',
+                                    displayFormats: {
+                                        month: 'MMM yyyy'
+                                    }
+                                },
+                                title: {
+                                    display: true,
+                                    text: 'Deadline'
+                                },
+                                ticks: {
+                                    source: 'data' // Use actual data points for ticks
+                                }
+                            },
+                            y: {
+                                title: {
+                                    display: true,
+                                    text: 'Project'
+                                }
+                            }
+                        },
+                        plugins: {
+                            legend: {
+                                display: false
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        return `Deadline: ${new Date(context.raw).toLocaleDateString()}`;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+
+                state.charts.progressLine = new Chart(progressLineCtx, {
+                    type: 'line',
+                    data: {
+                        labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+                        datasets: [{
+                            label: 'Website Redesign',
+                            data: [10, 30, 50, 65, 80, 100],
+                            borderColor: 'rgba(59, 130, 246, 1)',
+                            backgroundColor: 'rgba(59, 130, 246, 0.3)',
+                            fill: true,
+                            tension: 0.3
+                        }, {
+                            label: 'Mobile App Development',
+                            data: [5, 15, 25, 40, 60, 75],
+                            borderColor: 'rgba(34, 197, 94, 1)',
+                            backgroundColor: 'rgba(34, 197, 94, 0.3)',
+                            fill: true,
+                            tension: 0.3
+                        }, {
+                            label: 'Marketing Campaign Q1',
+                            data: [0, 20, 40, 60, 80, 100],
+                            borderColor: 'rgba(234, 179, 8, 1)',
+                            backgroundColor: 'rgba(234, 179, 8, 0.3)',
+                            fill: true,
+                            tension: 0.3
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                max: 100,
+                                title: {
+                                    display: true,
+                                    text: 'Progress (%)'
+                                }
+                            },
+                            x: {
+                                title: {
+                                    display: true,
+                                    text: 'Month'
+                                }
+                            }
+                        },
+                        plugins: {
+                            legend: {
+                                position: 'bottom'
+                            },
+                            tooltip: {
+                                mode: 'index',
+                                intersect: false
+                            }
+                        },
+                        interaction: {
+                            mode: 'nearest',
+                            axis: 'x',
+                            intersect: false
+                        }
+                    }
+                });
+
+                state.charts.skillRadar = new Chart(skillRadarCtx, {
+                    type: 'radar',
+                    data: {
+                        labels: ['Communication', 'Technical', 'Management', 'Design', 'Marketing'],
+                        datasets: [{
+                            label: 'Team A',
+                            data: [4, 5, 3, 4, 2],
+                            fill: true,
+                            backgroundColor: 'rgba(59, 130, 246, 0.2)',
+                            borderColor: 'rgba(59, 130, 246, 1)',
+                            pointBackgroundColor: 'rgba(59, 130, 246, 1)'
+                        }, {
+                            label: 'Team B',
+                            data: [3, 4, 4, 3, 5],
+                            fill: true,
+                            backgroundColor: 'rgba(34, 197, 94, 0.2)',
+                            borderColor: 'rgba(34, 197, 94, 1)',
+                            pointBackgroundColor: 'rgba(34, 197, 94, 1)'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            r: {
+                                angleLines: {
+                                    display: true
+                                },
+                                suggestedMin: 0,
+                                suggestedMax: 5
+                            }
+                        },
+                        plugins: {
+                            legend: {
+                                position: 'top'
+                            },
+                            tooltip: {
+                                enabled: true
+                            }
+                        }
+                    }
+                });
+
+                charts.setupInteractions();
+            },
+
+            setupInteractions: () => {
+                Object.entries(state.charts).forEach(([name, chart]) => {
+                    chart.canvas.onclick = function(evt) {
+                        const points = chart.getElementsAtEventForMode(evt, "nearest", { intersect: true }, true);
+                        if (!points.length) return;
+
+                        const firstPoint = points[0];
+                        let label, value;
+                        
+                        if (name === 'timeline') {
+                            label = chart.data.labels[firstPoint.index];
+                            const date = new Date(chart.data.datasets[firstPoint.datasetIndex].data[firstPoint.index]);
+                            value = `Deadline: ${date.toLocaleDateString()}`;
+                        } else {
+                            label = chart.data.labels[firstPoint.index];
+                            value = chart.data.datasets[firstPoint.datasetIndex].data[firstPoint.index];
+                        }
+                        
+                        let details = "";
+                        switch(name) {
+                            case 'projectStatus':
+                                details = `Number of projects: ${value}`;
+                                break;
+                            case 'teamPerformance':
+                                details = `Number of members: ${value}`;
+                                break;
+                            case 'budgetAllocation':
+                                details = `Budget amount: $${value.toLocaleString()}`;
+                                break;
+                            case 'timeline':
+                                details = value;
+                                break;
+                            case 'progressLine':
+                                details = `Progress: ${value}%`;
+                                break;
+                            case 'skillRadar':
+                                details = `Skill level: ${value}/5`;
+                                break;
+                        }
+                        
+                        modals.showDrillDown(`${label}`, details);
+                    };
+                });
+            },
+
+            updateData: () => {
+                console.log('Updating chart data...');
+            }
+        };
+
+        // Table functionality
+        const table = {
+            init: () => {
+                if (!state.elements.projectPerformanceTable) return;
+
+                // Cache table data
+                table.cacheData();
+                
+                // Setup search
+                table.setupSearch();
+                
+                // Setup sorting
+                table.setupSorting();
+                
+                // Setup row click events
+                table.setupRowInteractions();
+            },
+
+            cacheData: () => {
+                const rows = state.elements.projectPerformanceTable?.querySelectorAll('tbody tr');
+                if (!rows) return;
+
+                state.tableData = Array.from(rows).map(row => ({
+                    element: row,
+                    project: row.querySelector('[data-project]')?.dataset.project || '',
+                    status: row.querySelector('[data-status]')?.dataset.status || '',
+                    progress: parseFloat(row.querySelector('[data-progress]')?.dataset.progress) || 0,
+                    budget: parseFloat(row.querySelector('[data-budget]')?.dataset.budget) || 0,
+                    deadline: row.querySelector('[data-deadline]')?.dataset.deadline || ''
+                }));
+            },
+
+            setupSearch: () => {
+                if (!state.elements.tableSearchInput) return;
+
+                const searchHandler = utils.debounce(() => {
+                    const searchTerm = state.elements.tableSearchInput.value.toLowerCase().trim();
+                    
+                    state.tableData.forEach(item => {
+                        const matches = item.project.toLowerCase().includes(searchTerm);
+                        item.element.style.display = matches ? '' : 'none';
+                    });
+                }, 300);
+
+                state.elements.tableSearchInput.addEventListener('input', searchHandler);
+            },
+
+            setupSorting: () => {
+                const headers = state.elements.projectPerformanceTable?.querySelectorAll('th[data-sort]');
+                if (!headers) return;
+
+                headers.forEach(header => {
+                    header.addEventListener('click', () => {
+                        const sortKey = header.getAttribute('data-sort');
+                        const tbody = state.elements.projectPerformanceTable.querySelector('tbody');
+                        
+                        // Sort the cached data
+                        state.tableData.sort((a, b) => {
+                            if (sortKey === 'progress' || sortKey === 'budget') {
+                                return a[sortKey] - b[sortKey];
+                            } else if (sortKey === 'deadline') {
+                                return new Date(a[sortKey]) - new Date(b[sortKey]);
+                            }
+                            return a[sortKey].localeCompare(b[sortKey]);
+                        });
+                        
+                        // Reverse if already sorted
+                        if (header.classList.contains('sorted-asc')) {
+                            state.tableData.reverse();
+                            header.classList.remove('sorted-asc');
+                            header.classList.add('sorted-desc');
+                        } else {
+                            header.classList.remove('sorted-desc');
+                            header.classList.add('sorted-asc');
+                        }
+                        
+                        // Clear all sort indicators
+                        headers.forEach(th => {
+                            if (th !== header) {
+                                th.classList.remove('sorted-asc', 'sorted-desc');
+                            }
+                        });
+                        
+                        // Re-append sorted rows
+                        state.tableData.forEach(item => tbody.appendChild(item.element));
+                    });
+                });
+            },
+
+            setupRowInteractions: () => {
+                state.tableData.forEach(item => {
+                    item.element.addEventListener('click', () => {
+                        const details = `Project: ${item.project}
+Status: ${item.status}
+Progress: ${item.progress}%
+Budget: $${item.budget.toLocaleString()}
+Deadline: ${utils.formatDate(new Date(item.deadline), { 
+    year: 'numeric', 
+    month: 'short', 
+    day: 'numeric' 
+})}`;
+                        modals.showDrillDown('Project Details', details);
+                    });
+                });
+            }
+        };
+
+        // Export functionality
+        const exporter = {
+            init: () => {
+                if (!state.elements.exportPdfBtn || !state.elements.exportExcelBtn || !state.elements.printReportBtn) return;
+
+                state.elements.exportPdfBtn.addEventListener('click', exporter.exportToPDF);
+                state.elements.exportExcelBtn.addEventListener('click', exporter.exportToExcel);
+                state.elements.printReportBtn.addEventListener('click', utils.printReport); // Attach print function
+            },
+
+            exportToPDF: async () => {
+                if (!window.jspdf || !window.html2canvas) {
+                    utils.notify('PDF export requires jsPDF and html2canvas libraries. Loading them now...', 'info');
+                    await new Promise(resolve => utils.loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', resolve));
+                    await new Promise(resolve => utils.loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', resolve));
+                    utils.notify('PDF libraries loaded. Please try again.', 'success');
+                    return;
+                }
+
+                utils.showLoading();
+
+                try {
+                    const { jsPDF } = window.jspdf;
+                    const doc = new jsPDF('p', 'pt', 'a4');
+                    const margin = 40;
+                    let yPos = margin;
+
+                    const addPageIfNeeded = (height) => {
+                        if (yPos + height + margin > doc.internal.pageSize.height) {
+                            doc.addPage();
+                            yPos = margin;
+                        }
+                    };
+
+                    // 1. Add Title
+                    doc.setFontSize(18);
+                    doc.text('Project Management Report', margin, yPos);
+                    yPos += 30;
+
+                    // 2. Add Summary Cards (KPIs)
+                    const kpiSection = document.querySelector('.grid.grid-cols-1.md\\:grid-cols-2.lg\\:grid-cols-4.gap-6');
+                    if (kpiSection) {
+                        const canvas = await html2canvas(kpiSection, { scale: 2 });
+                        const imgData = canvas.toDataURL('image/png');
+                        const imgWidth = doc.internal.pageSize.width - 2 * margin;
+                        const imgHeight = (canvas.height * imgWidth) / canvas.width;
+                        
+                        addPageIfNeeded(imgHeight);
+                        doc.addImage(imgData, 'PNG', margin, yPos, imgWidth, imgHeight);
+                        yPos += imgHeight + 20;
+                    }
+
+                    // 3. Add Charts
+                    const chartContainers = document.querySelectorAll('.chart-container');
+                    for (const container of chartContainers) {
+                        const chartCanvas = container.querySelector('canvas');
+                        if (chartCanvas) {
+                            const imgData = chartCanvas.toDataURL('image/png');
+                            const imgWidth = doc.internal.pageSize.width - 2 * margin;
+                            const imgHeight = (chartCanvas.height * imgWidth) / chartCanvas.width;
+                            
+                            addPageIfNeeded(imgHeight);
+                            doc.addImage(imgData, 'PNG', margin, yPos, imgWidth, imgHeight);
+                            yPos += imgHeight + 20;
+                        }
+                    }
+
+                    // 4. Add Project Performance Table
+                    const tableElement = state.elements.projectPerformanceTable;
+                    if (tableElement) {
+                        const tempTable = document.createElement('table');
+                        const thead = tableElement.querySelector('thead').cloneNode(true);
+                        const tbody = document.createElement('tbody');
+
+                        state.tableData.forEach(item => {
+                            if (item.element.style.display !== 'none') {
+                                tbody.appendChild(item.element.cloneNode(true));
+                            }
+                        });
+
+                        tempTable.appendChild(thead);
+                        tempTable.appendChild(tbody);
+
+                        addPageIfNeeded(tempTable.offsetHeight);
+                        doc.autoTable({
+                            html: tempTable,
+                            startY: yPos,
+                            margin: { left: margin, right: margin },
+                            styles: {
+                                cellPadding: 4,
+                                fontSize: 10,
+                                valign: 'middle'
+                            },
+                            headStyles: {
+                                fillColor: [59, 130, 246],
+                                textColor: 255
+                            },
+                            didDrawPage: (data) => {
+                                doc.setFontSize(10);
+                                doc.setTextColor(150);
+                                doc.text(
+                                    `Generated on ${utils.formatDate(new Date())}`,
+                                    data.settings.margin.left,
+                                    doc.internal.pageSize.height - 10
+                                );
+                            }
+                        });
+                    }
+
+                    doc.save(`project-report-${new Date().toISOString().slice(0, 10)}.pdf`);
+                    utils.notify('PDF exported successfully', 'success');
+
+                } catch (error) {
+                    console.error('PDF export error:', error);
+                    utils.notify(`Error exporting to PDF: ${error.message}`, 'error');
+                } finally {
+                    utils.hideLoading();
+                }
+            },
+
+            exportToExcel: () => {
+                if (!window.XLSX) {
+                    utils.notify('Excel export requires SheetJS library. Loading it now...', 'info');
+                    utils.loadScript('https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js', () => {
+                        utils.notify('Excel library loaded. Please try again.', 'success');
+                    });
+                    return;
+                }
+
+                utils.showLoading();
+                
+                setTimeout(() => {
+                    try {
+                        const wb = XLSX.utils.book_new();
+
+                        // Add Project Performance Table data (filtered)
+                        const tableElement = state.elements.projectPerformanceTable;
+                        if (tableElement) {
+                            const tempTable = document.createElement('table');
+                            const thead = tableElement.querySelector('thead').cloneNode(true);
+                            const tbody = document.createElement('tbody');
+
+                            state.tableData.forEach(item => {
+                                if (item.element.style.display !== 'none') {
+                                    tbody.appendChild(item.element.cloneNode(true));
+                                }
+                            });
+
+                            tempTable.appendChild(thead);
+                            tempTable.appendChild(tbody);
+
+                            const wsTable = XLSX.utils.table_to_sheet(tempTable);
+                            XLSX.utils.book_append_sheet(wb, wsTable, 'Project Performance');
+                        }
+
+                        // Add Summary Cards (KPIs) data
+                        const kpiData = [
+                            ["KPI", "Value"],
+                            ["Total Projects", document.querySelector('.grid-cols-1.md\\:grid-cols-2.lg\\:grid-cols-4.gap-6 > div:nth-child(1) p:nth-child(2)').textContent],
+                            ["Completion Rate", document.querySelector('.grid-cols-1.md\\:grid-cols-2.lg\\:grid-cols-4.gap-6 > div:nth-child(2) p:nth-child(2)').textContent],
+                            ["Active Projects", document.querySelector('.grid-cols-1.md\\:grid-cols-2.lg\\:grid-cols-4.gap-6 > div:nth-child(3) p:nth-child(2)').textContent],
+                            ["Total Budget", document.querySelector('.grid-cols-1.md\\:grid-cols-2.lg\\:grid-cols-4.gap-6 > div:nth-child(4) p:nth-child(2)').textContent],
+                            ["Overdue Projects", document.getElementById('overdueProjectsCount')?.textContent || 'N/A'],
+                            ["Tasks Completed This Week", document.getElementById('tasksCompletedThisWeek')?.textContent || 'N/A'],
+                            ["Most Active Team Member", document.getElementById('mostActiveTeamMember')?.textContent || 'N/A'],
+                            ["Budget Utilization", document.getElementById('budgetUtilization')?.textContent || 'N/A']
+                        ];
+                        const wsKPIs = XLSX.utils.aoa_to_sheet(kpiData);
+                        XLSX.utils.book_append_sheet(wb, wsKPIs, 'Summary KPIs');
+
+                        // Add Chart Data (example for Project Status Chart)
+                        if (state.charts.projectStatus) {
+                            const chartData = [
+                                ["Status", "Projects"],
+                                ...state.charts.projectStatus.data.labels.map((label, i) => [label, state.charts.projectStatus.data.datasets[0].data[i]])
+                            ];
+                            const wsChart = XLSX.utils.aoa_to_sheet(chartData);
+                            XLSX.utils.book_append_sheet(wb, wsChart, 'Project Status Data');
+                        }
+                        // You would repeat this pattern for other charts to export their data
+
+                        // Add metadata
+                        if (!wb.Props) wb.Props = {};
+                        wb.Props.Title = 'Project Performance Report';
+                        wb.Props.Author = 'ProjectHub';
+                        wb.Props.CreatedDate = new Date();
+                        
+                        XLSX.writeFile(wb, `project-report-${new Date().toISOString().slice(0, 10)}.xlsx`);
+                        utils.notify('Excel exported successfully', 'success');
+                    } catch (error) {
+                        console.error('Excel export error:', error);
+                        utils.notify(`Error exporting to Excel: ${error.message}`, 'error');
+                    } finally {
+                        utils.hideLoading();
+                    }
+                }, 500);
+            }
+        };
+
+        // Filter functionality
+        const filters = {
+            init: () => {
+                if (!state.elements.reportTypeFilter || !state.elements.dateRangeFilter) return;
+
+                state.elements.reportTypeFilter.addEventListener('change', filters.update);
+                state.elements.dateRangeFilter.addEventListener('change', filters.update);
+                state.elements.startDateFilter.addEventListener('change', filters.update);
+                state.elements.endDateFilter.addEventListener('change', filters.update);
+
+                // Show/hide custom date range inputs based on selection
+                state.elements.dateRangeFilter.addEventListener('change', () => {
+                    if (state.elements.dateRangeFilter.value === 'custom') {
+                        state.elements.customDateRangeInputs.style.display = 'flex';
+                    } else {
+                        state.elements.customDateRangeInputs.style.display = 'none';
+                    }
+                });
+            },
+
+            update: () => {
+                const reportType = state.elements.reportTypeFilter.value;
+                const dateRange = state.elements.dateRangeFilter.value;
+                let startDate = null;
+                let endDate = null;
+
+                if (dateRange === 'custom') {
+                    startDate = state.elements.startDateFilter.value;
+                    endDate = state.elements.endDateFilter.value;
+                }
+                
+                console.log(`Filters changed - Type: ${reportType}, Date Range: ${dateRange}, Start Date: ${startDate}, End Date: ${endDate}`);
+                
+                // Show/hide relevant sections based on report type
+                const allSections = document.querySelectorAll('.chart-container, #projectPerformanceTable');
+                allSections.forEach(section => section.style.display = 'none');
+                
+                // Show relevant sections based on report type
+                switch(reportType) {
+                    case 'overview':
+                        // Show all sections for overview
+                        allSections.forEach(section => section.style.display = '');
+                        break;
+                        
+                    case 'projects':
+                    case 'projects-status':
+                        document.getElementById('projectStatusChart').closest('.chart-container').style.display = '';
+                        document.getElementById('projectPerformanceTable').style.display = '';
+                        break;
+                        
+                    case 'projects-progress':
+                        document.getElementById('progressLineChart').closest('.chart-container').style.display = '';
+                        document.getElementById('projectPerformanceTable').style.display = '';
+                        break;
+                        
+                    case 'projects-budget':
+                        document.getElementById('budgetAllocationChart').closest('.chart-container').style.display = '';
+                        document.getElementById('projectPerformanceTable').style.display = '';
+                        break;
+                        
+                    case 'projects-timeline':
+                        document.getElementById('timelineChart').closest('.chart-container').style.display = '';
+                        document.getElementById('projectPerformanceTable').style.display = '';
+                        break;
+                        
+                    case 'employees':
+                        document.getElementById('teamPerformanceChart').closest('.chart-container').style.display = '';
+                        document.getElementById('skillRadarChart').closest('.chart-container').style.display = '';
+                        break;
+                        
+                    case 'financial':
+                        document.getElementById('budgetAllocationChart').closest('.chart-container').style.display = '';
+                        break;
+                }
+                
+                charts.updateData();
+                kpi.update();
+            }
+        };
+
+        // KPI functionality
+        const kpi = {
+            update: () => {
+                const projectsData = [
+                    { name: "Website Redesign", status: "in progress", deadline: "2024-03-31", budget: 50000, spent: 30000 },
+                    { name: "Mobile App Development", status: "planning", deadline: "2024-08-30", budget: 120000, spent: 10000 },
+                    { name: "Marketing Campaign Q1", status: "completed", deadline: "2024-01-31", budget: 25000, spent: 25000 },
+                    { name: "Internal Tool", status: "in progress", deadline: "2024-02-15", budget: 40000, spent: 35000 }
+                ];
+                const tasksData = [
+                    { name: "Task 1", completed: true, week: "this", assignee: "Bob" },
+                    { name: "Task 2", completed: true, week: "this", assignee: "Alice" },
+                    { name: "Task 3", completed: false, week: "this", assignee: "Charlie" },
+                    { name: "Task 4", completed: true, week: "last", assignee: "Bob" },
+                    { name: "Task 5", completed: true, week: "this", assignee: "Bob" }
+                ];
+                const teamMembers = ["Alice", "Bob", "Charlie"];
+
+                // Overdue Projects
+                const today = new Date();
+                const overdueProjects = projectsData.filter(p => p.status !== 'completed' && new Date(p.deadline) < today);
+                document.getElementById('overdueProjectsCount').textContent = overdueProjects.length;
+
+                // Tasks Completed This Week
+                const tasksCompletedThisWeek = tasksData.filter(t => t.completed && t.week === 'this').length;
+                document.getElementById('tasksCompletedThisWeek').textContent = tasksCompletedThisWeek;
+
+                // Most Active Team Member
+                const activityMap = {};
+                tasksData.forEach(task => {
+                    if (task.completed) {
+                        activityMap[task.assignee] = (activityMap[task.assignee] || 0) + 1;
+                    }
+                });
+
+                let mostActiveMember = 'N/A';
+                let maxTasks = -1;
+                for (const member in activityMap) {
+                    if (activityMap[member] > maxTasks) {
+                        maxTasks = activityMap[member];
+                        mostActiveMember = member;
+                    }
+                }
+                document.getElementById('mostActiveTeamMember').textContent = mostActiveMember;
+
+                // Budget Utilization Percentage
+                const totalBudget = projectsData.reduce((sum, p) => sum + p.budget, 0);
+                const totalSpent = projectsData.reduce((sum, p) => sum + p.spent, 0);
+                const budgetUtilization = totalBudget > 0 ? ((totalSpent / totalBudget) * 100).toFixed(0) : 0;
+                document.getElementById('budgetUtilization').textContent = `${budgetUtilization}%`;
+            }
+        };
+
+        // Modal functionality
+        const modals = {
+            init: () => {
+                if (!state.elements.modal || !state.elements.closeModalBtn) return;
+                
+                state.elements.closeModalBtn.addEventListener('click', modals.hideDrillDown);
+                
+                document.addEventListener('click', (event) => {
+                    if (state.elements.modal.classList.contains('show') && 
+                        !state.elements.modal.contains(event.target) && 
+                        !event.target.closest('[data-modal-target]')) {
+                        modals.hideDrillDown();
+                    }
+                });
+                
+                document.addEventListener('keydown', (event) => {
+                    if (event.key === 'Escape' && state.elements.modal.classList.contains('show')) {
+                        modals.hideDrillDown();
+                    }
+                });
+            },
+            
+            showDrillDown: (title, content) => {
+                if (!state.elements.modal || !state.elements.modalTitle || !state.elements.modalContent) return;
+                
+                state.elements.modalTitle.textContent = title;
+                state.elements.modalContent.textContent = content;
+                state.elements.modal.classList.add('show');
+            },
+            
+            hideDrillDown: () => {
+                if (state.elements.modal) {
+                    state.elements.modal.classList.remove('show');
+                }
+            }
+        };
+
+        // Initialize the application
+        function init() {
+            clock.start();
+            profileDropdown.init();
+            sidebar.init();
+            charts.init();
+            table.init();
+            exporter.init();
+            filters.init();
+            modals.init();
+            kpi.update();
+
+            window.addEventListener('resize', utils.debounce(() => {
+                Object.values(state.charts).forEach(chart => {
+                    if (chart) chart.resize();
+                });
+            }, 200));
+        }
+
+        // Cleanup on page unload
+        window.addEventListener('beforeunload', () => {
+            clock.stop();
+        });
+
+        // Start the application
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', init);
+        } else {
+            init();
+        }
+    </script>
+</body>
+</html>

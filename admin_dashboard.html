@@ -1,0 +1,3164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project Management Tool</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body.modal-open {
+            overflow: hidden;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        /* General Card & Hover Effects */
+        .bg-white.rounded-lg, .bg-white.rounded-xl {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
+            border: 1px solid #e5e7eb; /* gray-200 */
+        }
+        .bg-white.rounded-lg:hover, .bg-white.rounded-xl:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1), 0 4px 8px rgba(0, 0, 0, 0.06);
+        }
+        .bg-indigo-500, .bg-green-500, .bg-purple-500, .bg-orange-500 {
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        .bg-indigo-500:hover, .bg-green-500:hover, .bg-purple-500:hover, .bg-orange-500:hover {
+            transform: scale(1.05);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+        }
+
+        /* Sparkline Styles */
+        .sparkline-container {
+            height: 30px;
+            display: flex;
+            align-items: flex-end;
+            padding-top: 8px;
+        }
+        .sparkline-bar {
+            display: inline-block;
+            vertical-align: bottom;
+            margin-right: 2px;
+            width: 5px;
+            border-radius: 3px;
+            transition: all 0.3s ease;
+            position: relative;
+            background-color: #6366f1;
+        }
+        .sparkline-bar:hover {
+            transform: scaleY(1.1);
+            opacity: 0.9;
+        }
+        .sparkline-bar::after {
+            content: attr(data-value);
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 2px 5px;
+            border-radius: 3px;
+            font-size: 10px;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+            pointer-events: none;
+            white-space: nowrap;
+        }
+        .sparkline-bar:hover::after {
+            opacity: 1;
+        }
+
+        /* Activity Feed Styles */
+        .activity-item {
+            transition: all 0.2s ease;
+            position: relative;
+            border-radius: 8px;
+        }
+        .activity-item:hover .activity-actions {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .activity-item.important {
+            border-left: 4px solid #ef4444;
+            background-color: #fef2f2;
+        }
+        .activity-item.user-related {
+            border-left: 4px solid #3b82f6;
+            background-color: #eff6ff;
+        }
+
+        .activity-actions {
+            opacity: 0;
+            transform: translateY(5px);
+            transition: all 0.2s ease;
+        }
+        .activity-item:hover:not(.highlighted) {
+            background-color: #f8fafc; /* gray-50 */
+        }
+        .highlighted {
+            background-color: #e0f2fe; /* light blue for highlighting */
+            box-shadow: inset 3px 0 0 #3b82f6; /* blue-500 */
+            transition: all 0.2s ease;
+        }
+        .search-highlight {
+            background-color: #fff9c3; /* yellow-100 */
+            padding: 1px 2px;
+            border-radius: 3px;
+        }
+
+        /* Progress Bar Styles */
+        .progress-container {
+            width: 100%;
+            background-color: #e5e7eb; /* gray-200 */
+            border-radius: 9999px;
+            height: 0.6rem; /* Slightly thicker */
+            overflow: hidden;
+        }
+        .progress-bar {
+            height: 100%;
+            border-radius: 9999px;
+            transition: width 0.6s ease;
+            background: linear-gradient(to right, #6366f1, #3b82f6); /* Gradient for progress */
+        }
+
+        /* Color Definitions (Refined Palette) */
+        .bg-indigo-600 { background-color: #4f46e5; } /* Original Indigo */
+        .text-indigo-50 { color: #eef2ff; }
+        .shadow-indigo-sm { box-shadow: 0 1px 2px 0 rgba(79, 70, 229, 0.3); }
+        .bg-indigo-600:hover { background-color: #4338ca; transform: translateY(-1px); box-shadow: 0 4px 6px -1px rgba(79, 70, 229, 0.3); }
+        .bg-indigo-600, .bg-indigo-600:hover { transition: all 0.2s ease-in-out; }
+
+        /* New Primary Blue */
+        .bg-blue-600 { background-color: #2563eb; } /* Original Blue */
+        .text-blue-700 { color: #1d4ed8; }
+        .bg-blue-50 { background-color: #eff6ff; } /* blue-50 */
+        .text-blue-600 { color: #2563eb; }
+        .hover\:text-blue-800:hover { color: #1e40af; }
+
+        /* Green */
+        .bg-green-600 { background-color: #16a34a; }
+        .text-green-700 { color: #15803d; }
+        .bg-green-500 { background-color: #22c55e; } /* Original Green */
+        .bg-green-100 { background-color: #dcfce7; }
+        .text-green-800 { color: #166534; }
+
+        /* Purple */
+        .bg-purple-600 { background-color: #9333ea; }
+        .text-purple-700 { color: #7e22ce; }
+        .bg-purple-500 { background-color: #a855f7; } /* Original Purple */
+        .bg-purple-100 { background-color: #f3e8ff; }
+        .text-purple-800 { color: #6b21a8; }
+
+        /* Orange */
+        .bg-orange-500 { background-color: #f97316; } /* Original Orange */
+        .bg-orange-100 { background-color: #fff7ed; }
+        .text-orange-800 { color: #9a3412; }
+
+        /* Gray */
+        .bg-gray-400 { background-color: #9ca3af; }
+        .text-gray-600 { color: #4b5563; }
+        .bg-gray-50 { background-color: #f9fafb; } /* Lighter gray background */
+        .bg-gray-100 { background-color: #f3f4f6; }
+        .text-gray-800 { color: #1f2937; }
+        .text-gray-900 { color: #111827; }
+
+        /* Quick Actions Styles (Refined) */
+        .quick-actions-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px; /* Increased gap */
+            padding: 20px; /* Increased padding */
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 250, 252, 0.98) 100%);
+            border-radius: 16px; /* More rounded */
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08), 0 2px 4px rgba(0, 0, 0, 0.04);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(229, 231, 235, 0.7);
+        }
+        .quick-action-btn {
+            padding: 14px 24px; /* Larger buttons */
+            font-size: 15px; /* Slightly larger font */
+            border-radius: 10px; /* More rounded */
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
+        }
+        .quick-action-btn.btn-primary {
+            background: linear-gradient(135deg, #3b82f6 0%, #6366f1 100%); /* New gradient */
+            color: white;
+        }
+        .quick-action-btn.btn-primary::before {
+            background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%); /* Darker hover gradient */
+        }
+        .quick-action-btn.btn-primary:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 20px -5px rgba(59, 130, 246, 0.4), 0 4px 6px -4px rgba(59, 130, 246, 0.2);
+        }
+        .quick-action-btn.btn-secondary {
+            background: white;
+            color: #4b5563; /* gray-700 */
+            border: 1px solid #d1d5db; /* gray-300 */
+        }
+        .quick-action-btn.btn-secondary::after {
+            background: linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, rgba(99, 102, 241, 0.1) 100%) border-box;
+        }
+        .quick-action-btn.btn-secondary:hover {
+            background: #f9fafb; /* gray-50 */
+            transform: translateY(-3px);
+            box-shadow: 0 12px 20px -5px rgba(0, 0, 0, 0.08), 0 4px 6px -4px rgba(0, 0, 0, 0.04);
+        }
+        .quick-action-btn svg {
+            margin-right: 12px; /* Increased margin */
+            width: 20px; /* Larger icons */
+            height: 20px;
+        }
+
+        .btn-primary {
+            padding: 0.5rem 1rem; /* px-4 py-2 */
+            font-size: 0.875rem; /* text-sm */
+            font-weight: 500; /* font-medium */
+            border-radius: 0.375rem; /* rounded-md */
+            transition-property: background-color, color;
+            transition-duration: 200ms; /* duration-200 */
+            background-color: #3b82f6; /* blue-500 */
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background-color: #2563eb;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px -1px rgba(59, 130, 246, 0.3), 0 2px 4px -2px rgba(59, 130, 246, 0.1);
+        }
+        .btn-secondary {
+            padding: 0.5rem 1rem; /* px-4 py-2 */
+            font-size: 0.875rem; /* text-sm */
+            font-weight: 500; /* font-medium */
+            border-radius: 0.375rem; /* rounded-md */
+            transition-property: background-color, color;
+            transition-duration: 200ms; /* duration-200 */
+            background-color: #f3f4f6; /* gray-100 */
+            color: #4b5563; /* gray-700 */
+            border: 1px solid #d1d5db; /* gray-300 */
+        }
+
+        .btn-secondary:hover {
+            background-color: #e5e7eb; /* gray-200 */
+        }
+
+
+        /* Ripple Effect */
+        .quick-action-btn .ripple, .ripple {
+            background-color: rgba(255, 255, 255, 0.6); /* Slightly less opaque */
+        }
+
+        /* Animations */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+        }
+
+        @keyframes highlightPulse {
+            0% { background-color: #e0f2fe; box-shadow: inset 3px 0 0 #3b82f6; }
+            50% { background-color: #d0eaff; box-shadow: inset 3px 0 0 #2563eb; }
+            100% { background-color: #e0f2fe; box-shadow: inset 3px 0 0 #3b82f6; }
+        }
+
+        .animate-fadeIn { animation: fadeIn 0.5s ease forwards; } /* Slower */
+        .delay-100 { animation-delay: 0.1s; }
+        .delay-200 { animation-delay: 0.2s; }
+        .delay-300 { animation-delay: 0.3s; }
+
+        /* Modal Styles */
+        .modal { transition: opacity 0.3s ease, visibility 0.3s ease; }
+        .modal.show { opacity: 1; visibility: visible; }
+        .modal.hidden { opacity: 0; visibility: hidden; }
+        .modal-content { transform: translateY(-30px); transition: transform 0.3s ease; border-radius: 12px; } /* More pronounced, rounded */
+        .modal.show .modal-content { transform: translateY(0); }
+
+        /* Form Styles */
+        .form-group { margin-bottom: 1.25rem; } /* Increased margin */
+        .form-error { color: #ef4444; /* red-500 */ font-size: 0.8125rem; } /* Slightly smaller font */
+        .input-field {
+            border-radius: 8px; /* More rounded */
+            padding: 0.625rem 0.875rem; /* Adjusted padding */
+            border: 1px solid #d1d5db; /* gray-300 */
+            transition: all 0.2s ease;
+        }
+        .input-field:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2); } /* Stronger focus ring */
+        .input-error { border-color: #ef4444 !important; }
+        .input-success { border-color: #22c55e !important; }
+        .form-success { background-color: #ecfdf5; border-color: #a7f3d0; color: #065f46; } /* Green success message */
+
+        /* Chart Styles */
+        .chart-container {
+            border-radius: 16px; /* More rounded */
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08), 0 2px 4px rgba(0, 0, 0, 0.04);
+            border: 1px solid #e5e7eb;
+        }
+        .chart-container:hover { box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12); transform: translateY(-3px); }
+        .text-xl.font-semibold.mb-4 { color: #1f2937; font-weight: 600; position: relative; padding-bottom: 10px; } /* Increased padding */
+        .text-xl.font-semibold.mb-4::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 50px; /* Wider underline */
+            height: 4px; /* Thicker underline */
+            background: linear-gradient(90deg, #3b82f6, #6366f1); /* Gradient underline */
+        }
+
+        /* Status Indicator Dots for Filters */
+        .filter-status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 6px;
+        }
+        .filter-status-dot.onduty { background-color: #10b981; }
+        .filter-status-dot.away { background-color: #f59e0b; }
+        .filter-status-dot.leave { background-color: #ef4444; }
+        .filter-status-dot.offline { background-color: #6b7280; }
+
+        /* Status Indicators */
+        .status-indicator { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+        .status-online { background-color: #10b981; }
+        .status-away { background-color: #f59e0b; animation: pulse 2s infinite; }
+        .status-busy { background-color: #ef4444; }
+        .status-offline { background-color: #6b7280; }
+
+        /* Chart Canvas */
+        canvas {
+            max-height: 350px;
+        }
+        #taskTrendChart, #resourceChart {
+            background-color: #fefefe;
+            border-radius: 12px;
+            padding: 20px;
+        }
+        .chart-legend { margin-top: 20px; font-size: 15px; }
+        .chart-legend-item { margin: 0 15px 10px 0; }
+        .chart-legend-color { width: 14px; height: 14px; border-radius: 4px; } /* Larger color box */
+
+        /* Scrollbar */
+        .scrollbar-thin::-webkit-scrollbar { width: 6px; } /* Thicker scrollbar */
+        .scrollbar-thin::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 6px; }
+        .scrollbar-thin::-webkit-scrollbar-thumb {
+            background: #c7d2fe; /* blue-200 */
+            border-radius: 6px;
+        }
+        .scrollbar-thin::-webkit-scrollbar-thumb:hover { background: #93c5fd; /* blue-300 */ }
+
+        /* Input Fields */
+        .input-field { transition: all 0.3s ease; }
+        .input-field:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1); }
+
+        /* Avatar Stack */
+        .avatar-stack { display: flex; }
+        .avatar-stack img { border: 2px solid white; transition: transform 0.2s ease; }
+        .avatar-stack img:hover { transform: translateY(-2px); z-index: 1; }
+
+        /* Team Member Card */
+        .team-member-card { transition: all 0.3s ease; }
+        .team-member-card:hover { transform: translateY(-2px); box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06); }
+        .team-member-actions { transition: opacity 0.2s ease; }
+
+        /* Filter Buttons */
+        .filter-btn { transition: all 0.2s ease; position: relative; overflow: hidden; border-radius: 9999px; /* Fully rounded */ }
+        .filter-btn::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background-color: currentColor;
+            transform: scaleX(0);
+            transition: transform 0.2s ease;
+            transform-origin: right;
+        }
+        .filter-btn.active::after, .filter-btn:hover::after { /* Active state for filter buttons */
+            transform: scaleX(1);
+            transform-origin: left;
+        }
+        /* Project Status Filter Styles */
+        .filter-btn {
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+        }
+        .filter-btn.active {
+            background-color: #eff6ff;
+            border-color: #93c5fd !important;
+            color: #1d4ed8;
+            font-weight: 500;
+            box-shadow: 0 1px 3px rgba(59, 130, 246, 0.2);
+            transform: translateY(-1px);
+        }
+        /* Project Card Styles */
+        .project-card {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+        .project-card:before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 4px;
+            height: 100%;
+            background-color: #3b82f6;
+            transition: all 0.3s ease;
+        }
+        .project-card:hover:before {
+            width: 6px;
+            background-color: #2563eb;
+        }
+        .project-card:hover {
+            transform: translateY(-2px);
+        }
+
+        /* Custom styles for UI/UX improvements */
+        .sidebar-collapsed .sidebar-text {
+            display: none;
+        }
+
+        .sidebar-collapsed .sidebar-icon {
+            margin-right: 0 !important;
+            margin-left: auto !important;
+            margin-right: auto !important;
+        }
+
+        .sidebar-collapsed .sidebar-logo {
+            display: none;
+        }
+
+        .sidebar-collapsed .sidebar-toggle-icon {
+            transform: rotate(180deg);
+        }
+
+        .sidebar-collapsed {
+            width: 5rem; /* Equivalent to w-20 */
+        }
+
+        .sidebar-expanded {
+            width: 16rem; /* Equivalent to w-64 */
+        }
+
+        .sidebar-expanded .active {
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.2); /* Subtle blue glow */
+            transform: translateX(2px); /* Slight shift */
+        }
+
+        /* Breadcrumbs */
+        .breadcrumbs {
+            display: flex;
+            align-items: center;
+            font-size: 0.875rem; /* text-sm */
+            color: #6b7280; /* text-gray-500 */
+            margin-bottom: 1rem;
+        }
+        .breadcrumbs a {
+            color: #4f46e5; /* text-indigo-600 */
+            text-decoration: none;
+            transition: color 0.2s ease;
+        }
+        .breadcrumbs a:hover {
+            color: #4338ca; /* hover:text-indigo-700 */
+        }
+        .breadcrumbs span {
+            margin: 0 0.5rem;
+        }
+
+        /* Project Progress Search */
+        .project-search-input {
+            padding-left: 2.5rem; /* pl-10 */
+        }
+        .project-search-icon {
+            left: 0.75rem; /* left-3 */
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+        /* Notification Popover */
+        #notification-center-popover {
+            border-radius: 12px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15), 0 4px 8px rgba(0, 0, 0, 0.08);
+            border: 1px solid #e5e7eb;
+            animation: slideUp 0.3s ease forwards; /* Use slideUp animation */
+        }
+        #notification-center-popover.hidden {
+            animation: slideUp 0.3s ease reverse forwards; /* Reverse animation for hiding */
+        }
+        #notifications-list .notification-item {
+            border-radius: 8px;
+            margin-bottom: 8px;
+            transition: background-color 0.2s ease;
+        }
+        #notifications-list .notification-item:hover {
+            background-color: #f8fafc;
+        }
+        #notifications-list .notification-item.highlighted {
+            background-color: #e0f2fe;
+        }
+        .notification-actions {
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+        .notification-item:hover .notification-actions {
+            opacity: 1;
+        }
+
+        /* Project Details Modal */
+        #project-details-modal .modal-content {
+            max-width: 1200px;
+            width: 98%;
+            max-height: 90vh;
+            display: flex;
+            flex-direction: column;
+        }
+        #project-details-modal .modal-body {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding: 1.5rem;
+        }
+        #project-details-modal .modal-footer {
+            padding: 1rem 1.5rem;
+            border-top: 1px solid #e5e7eb;
+        }
+
+        /* Search input with clear button */
+        .search-input-container {
+            position: relative;
+        }
+        .search-input-container .clear-search-btn {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            color: #9ca3af;
+            cursor: pointer;
+            font-size: 1.2em;
+            padding: 0;
+            display: none; /* Hidden by default */
+        }
+        .search-input-container input:valid + .clear-search-btn {
+            display: block; /* Show when input has value */
+        }
+
+        /* Activity Feed Section */
+        .activity-item-improved {
+            border-left: 4px solid transparent; /* Default transparent border */
+            transition: all 0.2s ease;
+        }
+        .activity-item-improved:hover {
+            background-color: #f8fafc; /* gray-50 */
+            border-left-color: #bfdbfe; /* blue-200 */
+        }
+        .activity-item-improved.highlighted {
+            background-color: #e0f2fe; /* light blue for highlighting */
+            box-shadow: inset 3px 0 0 #3b82f6; /* blue-500 */
+            animation: highlightPulse 1s ease-in-out;
+        }
+
+        .activity-icon-wrapper {
+            width: 36px; /* Slightly larger icon wrapper */
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        .activity-icon-wrapper svg {
+            width: 20px;
+            height: 20px;
+        }
+
+        .activity-user-avatar {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            margin-right: 8px;
+            flex-shrink: 0;
+        }
+
+        .activity-status-badge {
+            padding: 2px 8px;
+            border-radius: 9999px;
+            font-size: 0.7rem;
+            font-weight: 500;
+            margin-left: 8px;
+            white-space: nowrap;
+        }
+
+        .activity-actions-improved {
+            opacity: 0;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+            transform: translateY(5px);
+        }
+        .activity-item-improved:hover .activity-actions-improved {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .activity-action-btn {
+            display: inline-flex;
+            align-items: center;
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            color: #6b7280;
+            background-color: #f3f4f6;
+            transition: all 0.2s ease;
+        }
+        .activity-action-btn:hover {
+            background-color: #e5e7eb;
+            color: #1f2937;
+        }
+        .activity-action-btn svg {
+            width: 14px;
+            height: 14px;
+            margin-right: 4px;
+        }
+
+        /* Project Progress Section */
+        .project-card-improved {
+            border-left: 4px solid transparent;
+            transition: all 0.3s ease;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
+        }
+        .project-card-improved:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1), 0 4px 8px rgba(0, 0, 0, 0.06);
+            border-left-width: 6px; /* Thicker border on hover */
+        }
+        .project-card-improved.status-in-progress { border-left-color: #3b82f6; } /* blue-500 */
+        .project-card-improved.status-planning { border-left-color: #a855f7; } /* purple-500 */
+        .project-card-improved.status-completed { border-left-color: #22c55e; } /* green-500 */
+        .project-card-improved.status-on-hold { border-left-color: #9ca3af; } /* gray-400 */
+
+        .project-card-improved:hover.status-in-progress { border-left-color: #2563eb; } /* blue-600 */
+        .project-card-improved:hover.status-planning { border-left-color: #9333ea; } /* purple-600 */
+        .project-card-improved:hover.status-completed { border-left-color: #16a34a; } /* green-600 */
+        .project-card-improved:hover.status-on-hold { border-left-color: #6b7280; } /* gray-600 */
+
+        .project-progress-bar-improved {
+            height: 8px; /* Slightly thicker */
+            border-radius: 9999px;
+            background: linear-gradient(to right, #6366f1, #3b82f6); /* Default gradient */
+        }
+        .project-progress-bar-improved.status-completed { background: linear-gradient(to right, #10b981, #16a34a); } /* Green gradient */
+        .project-progress-bar-improved.status-on-hold { background: linear-gradient(to right, #9ca3af, #6b7280); } /* Gray gradient */
+        .project-progress-bar-improved.status-planning { background: linear-gradient(to right, #a855f7, #9333ea); } /* Purple gradient */
+
+        .project-deadline-text.overdue {
+            color: #ef4444; /* red-500 */
+            font-weight: 600;
+        }
+        .project-deadline-text.warning {
+            color: #f59e0b; /* amber-500 */
+            font-weight: 500;
+        }
+
+        .project-filter-btn-improved {
+            padding: 8px 14px; /* Slightly larger padding */
+            border-radius: 8px; /* More rounded */
+            font-size: 0.875rem; /* text-sm */
+            font-weight: 500;
+            transition: all 0.2s ease;
+            border: 1px solid #d1d5db; /* gray-300 */
+            background-color: white;
+            color: #4b5563; /* gray-700 */
+        }
+        .project-filter-btn-improved.active {
+            background-color: #eff6ff; /* blue-50 */
+            border-color: #93c5fd; /* blue-300 */
+            color: #1d4ed8; /* blue-700 */
+            box-shadow: 0 1px 3px rgba(59, 130, 246, 0.2);
+            transform: translateY(-1px);
+        }
+        .project-filter-btn-improved:hover:not(.active) {
+            background-color: #f9fafb; /* gray-50 */
+            border-color: #bfdbfe; /* blue-200 */
+            transform: translateY(-1px);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        .project-filter-btn-improved .count-badge {
+            margin-left: 6px;
+            padding: 2px 8px;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            background-color: #e5e7eb; /* gray-200 */
+            color: #4b5563; /* gray-700 */
+        }
+        .project-filter-btn-improved.active .count-badge {
+            background-color: #c7d2fe; /* blue-200 */
+            color: #1d4ed8; /* blue-700 */
+        }
+
+        .project-sort-menu-item {
+            display: flex;
+            align-items: center;
+            padding: 12px 16px;
+            font-size: 0.875rem;
+            color: #4b5563;
+            transition: all 0.2s ease;
+        }
+        .project-sort-menu-item:hover {
+            background-color: #f3f4f6;
+            color: #2563eb;
+        }
+        .project-sort-menu-item.active {
+            background-color: #eff6ff;
+            color: #1d4ed8;
+            font-weight: 600;
+        }
+        .project-sort-menu-item svg {
+            margin-right: 10px;
+            width: 18px;
+            height: 18px;
+            color: #9ca3af;
+        }
+        .project-sort-menu-item.active svg {
+            color: #1d4ed8;
+        }
+
+        .add-project-btn-improved {
+            display: inline-flex;
+            align-items: center;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            background-color: #2563eb; /* blue-600 */
+            color: white;
+            transition: all 0.2s ease;
+            box-shadow: 0 2px 5px rgba(37, 99, 235, 0.2);
+        }
+        .add-project-btn-improved:hover {
+            background-color: #1d4ed8; /* blue-700 */
+            transform: translateY(-1px);
+            box-shadow: 0 4px 8px rgba(37, 99, 235, 0.3);
+        }
+        .add-project-btn-improved svg {
+            width: 18px;
+            height: 18px;
+            margin-right: 8px;
+        }
+
+        .avatar-stack-improved .avatar-item {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            border: 2px solid white;
+            transition: transform 0.2s ease, z-index 0.2s ease;
+            position: relative;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .avatar-stack-improved .avatar-item:hover {
+            transform: translateY(-3px);
+            z-index: 10;
+        }
+        .avatar-stack-improved .avatar-item:not(:first-child) {
+            margin-left: -10px; /* Overlap */
+        }
+        .avatar-stack-improved .more-avatars-badge {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background-color: #e5e7eb; /* gray-200 */
+            color: #4b5563; /* gray-700 */
+            font-size: 0.75rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid white;
+            margin-left: -10px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .avatar-stack-improved .more-avatars-badge:hover {
+            background-color: #d1d5db; /* gray-300 */
+            transform: translateY(-3px);
+            z-index: 10;
+        }
+
+        .empty-state-message {
+            text-align: center;
+            padding: 40px 20px;
+            color: #6b7280;
+            font-size: 1rem;
+        }
+        .empty-state-message svg {
+            width: 60px;
+            height: 60px;
+            margin: 0 auto 20px;
+            color: #d1d5db;
+        }
+        .empty-state-message .action-link {
+            display: inline-flex;
+            align-items: center;
+            margin-top: 15px;
+            color: #2563eb;
+            font-weight: 500;
+            transition: color 0.2s ease;
+        }
+        .empty-state-message .action-link:hover {
+            color: #1d4ed8;
+        }
+
+        #project-sort-menu {
+            position: absolute;
+            top: 100%;               /* Just below the button */
+            right: 0;                /* Align right edges */
+            margin-top: 4px;         /* Small gap */
+            width: 14rem;            /* Same as w-56 */
+            background-color: white;
+            border-radius: 0.5rem;   /* rounded-lg */
+            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -2px rgba(0,0,0,0.05);
+            border: 1px solid #e5e7eb; /* gray-200 */
+            z-index: 50;             /* High z-index to appear on top */
+            max-height: 60vh;
+            overflow-y: auto;
+        }
+
+        #project-sort-btn {
+            display: inline-flex;
+            align-items: center;
+            padding: 6px 12px;
+            font-size: 0.875rem; /* text-sm */
+            font-weight: 500;
+            color: #4b5563; /* gray-700 */
+            background-color: white;
+            border: 1px solid #d1d5db; /* gray-300 */
+            border-radius: 0.5rem; /* rounded-lg */
+            cursor: pointer;
+            transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+        }
+
+        #project-sort-btn:hover {
+            background-color: #f3f4f6; /* gray-100 */
+            border-color: #2563eb; /* blue-600 */
+            color: #2563eb; /* blue-600 */
+        }
+
+        #project-sort-btn svg {
+            margin-right: 6px;
+            width: 16px;
+            height: 16px;
+            stroke-width: 2;
+        }
+
+        /* Improved Grid Layout for Project Progress and Recent Activity */
+        .main-grid-container {
+            display: grid;
+            grid-template-columns: 1fr; /* Default to single column */
+            gap: 1.5rem; /* gap-6 */
+        }
+
+        @media (min-width: 1024px) { /* lg breakpoint */
+            .main-grid-container {
+                grid-template-columns: 2fr 1fr; /* Project Progress takes 2/3, Recent Activity takes 1/3 */
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="root" class="flex h-screen bg-gray-50">
+        <aside id="sidebar" class="bg-white border-r border-gray-200 transition-all duration-300 flex flex-col sidebar-expanded" aria-label="Main Sidebar Navigation">
+            <div class="p-4 border-b border-gray-200">
+                <div class="flex items-center justify-between">
+                    <h1 class="text-xl font-bold text-gray-900 sidebar-text sidebar-logo">ProjectHub</h1>
+                    <button id="sidebar-toggle" class="p-1 rounded-lg hover:bg-gray-100 transition-colors" aria-label="Toggle sidebar">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-left w-5 h-5 text-gray-600 sidebar-toggle-icon">
+                            <path d="m15 18-6-6 6-6"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            <nav class="flex-1 p-4 space-y-1">
+                <a class="flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors bg-blue-50 text-blue-700 border-r-2 border-blue-700 active" href="admin_dashboard.html" aria-current="page">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-layout-dashboard w-5 h-5 mr-3 sidebar-icon">
+                        <rect width="7" height="9" x="3" y="3" rx="1"></rect>
+                        <rect width="7" height="5" x="14" y="3" rx="1"></rect>
+                        <rect width="7" height="9" x="14" y="12" rx="1"></rect>
+                        <rect width="7" height="5" x="3" y="16" rx="1"></rect>
+                    </svg>
+                    <span class="sidebar-text">Dashboard</span>
+                </a>
+                <a class="flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors text-gray-700 hover:bg-gray-100" href="admin_projects.html">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-folder-open w-5 h-5 mr-3 sidebar-icon">
+                        <path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"></path>
+                    </svg>
+                    <span class="sidebar-text">Projects</span>
+                </a>
+                <a class="flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors text-gray-700 hover:bg-gray-100" href="admin_employee.html">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-users w-5 h-5 mr-3 sidebar-icon">
+                        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                        <circle cx="9" cy="7" r="4"></circle>
+                        <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+                        <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                    </svg>
+                    <span class="sidebar-text">Employees</span>
+                </a>
+                <a class="flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors text-gray-700 hover:bg-gray-100" href="admin_calendar.html">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-calendar w-5 h-5 mr-3 sidebar-icon">
+                        <path d="M8 2v4"></path>
+                        <path d="M16 2v4"></path>
+                        <rect width="18" height="18" x="3" y="4" rx="2"></rect>
+                        <path d="M3 10h18"></path>
+                    </svg>
+                    <span class="sidebar-text">Calendar</span>
+                </a>
+                <a class="flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors text-gray-700 hover:bg-gray-100" href="admin_reports.html">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-bar-chart3 w-5 h-5 mr-3 sidebar-icon">
+                        <path d="M3 3v18h18"></path>
+                        <path d="M18 17V9"></path>
+                        <path d="M13 17V5"></path>
+                        <path d="M8 17v-3"></path>
+                    </svg>
+                    <span class="sidebar-text">Reports</span>
+                </a>
+                <a class="flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors text-gray-700 hover:bg-gray-100" href="admin_files.html">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-text w-5 h-5 mr-3 sidebar-icon">
+                        <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path>
+                        <path d="M14 2v4a2 2 0 0 0 2 2h4"></path>
+                        <path d="M10 9H8"></path>
+                        <path d="M16 13H8"></path>
+                        <path d="M16 17H8"></path>
+                    </svg>
+                    <span class="sidebar-text">Files</span>
+                </a>
+            </nav>
+        </aside>
+
+        <div class="flex-1 flex flex-col overflow-hidden">
+            <header class="bg-white border-b border-gray-200 px-6 py-4">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-4">
+                        <div class="relative search-input-container">
+                            <input type="text" id="dashboardSearch" placeholder="Search tasks or charts..." class="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <button type="button" class="clear-search-btn" aria-label="Clear search">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x-circle">
+                                    <circle cx="12" cy="12" r="10"></circle>
+                                    <path d="m15 9-6 6"></path>
+                                    <path d="m9 9 6 6"></path>
+                                </svg>
+                            </button>
+                            <div id="search-spinner" class="absolute right-3 top-1/2 -translate-y-1/2 hidden">
+                                <div class="spinner w-4 h-4"></div>
+                            </div>
+                        </div>
+                        <p id="no-search-results" class="text-gray-500 text-center py-4 hidden">No results found.</p>
+                    </div>
+                    <div class="flex items-center space-x-4">
+                        <div class="text-sm text-gray-600" id="currentDateTime" aria-live="polite" aria-atomic="true"></div>
+                        <div class="relative">
+                            <button id="notification-bell" class="p-2 rounded-full hover:bg-gray-100 relative" aria-label="Notifications">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-bell w-6 h-6 text-gray-700">
+                                    <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path>
+                                    <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path>
+                                </svg>
+                                <span id="notification-count" class="absolute top-1 right-1 bg-red-500 text-white text-xs font-bold px-1.5 py-0.5 rounded-full" aria-live="polite" aria-atomic="true"></span>
+                            </button>
+                        </div>
+                        <div class="relative">
+                            <button id="profile-menu-toggle" class="flex items-center space-x-2 p-2 rounded-full hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer" aria-haspopup="true" aria-expanded="false" aria-label="User profile menu">
+                                <img src="https://api.dicebear.com/7.x/initials/svg?seed=JD" alt="Profile" class="w-8 h-8 rounded-full">
+                                <span class="font-medium text-gray-800 md:block">John Doe</span>
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down text-gray-500">
+                                    <path d="m6 9 6 6 6-6"></path>
+                                </svg>
+                            </button>
+
+                            <div id="profile-dropdown-menu" class="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 z-20 hidden" role="menu" aria-orientation="vertical" aria-labelledby="profile-menu-toggle">
+                                <a href="#" class="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" role="menuitem">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-user mr-2">
+                                        <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path>
+                                        <circle cx="12" cy="7" r="4"></circle>
+                                    </svg>
+                                    My Profile
+                                </a>
+                                <a href="settings.html" class="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" role="menuitem">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-settings mr-2">
+                                        <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path>
+                                        <circle cx="12" cy="12" r="3"></circle>
+                                    </svg>
+                                    Settings
+                                </a>
+                                <a href="login.html" id="logout-button" class="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" role="menuitem">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-log-out mr-2">
+                                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                                        <polyline points="16 17 21 12 16 7"></polyline>
+                                        <line x1="21" x2="9" y1="12" y2="12"></line>
+                                    </svg>
+                                    Logout
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <main class="flex-1 overflow-y-auto p-6">
+                <h1 class="text-2xl font-bold text-gray-900 mb-6">Dashboard Overview</h1>
+
+                <section aria-labelledby="dashboard-stats-heading" class="mb-6">
+                    <h2 id="dashboard-stats-heading" class="sr-only">Dashboard Statistics</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                        <div id="upcoming-milestones-card" class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 cursor-pointer animate-fadeIn delay-100" tabindex="0" role="link" aria-label="View upcoming milestones">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-sm font-medium text-gray-600">Upcoming Milestones</p>
+                                    <p class="text-2xl font-bold text-gray-900 mt-1" id="upcoming-milestones">0</p>
+                                    <div class="flex items-center mt-2 text-sm text-gray-500">
+                                        <div id="total-projects-sparkline" class="w-full h-8 flex items-end overflow-hidden" aria-label="Milestones trend sparkline"></div>
+                                    </div>
+                                </div>
+                                <div class="p-3 rounded-lg bg-indigo-600 shadow-indigo-sm">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-flag w-6 h-6 text-indigo-50" aria-hidden="true">
+                                        <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path>
+                                        <line x1="4" x2="4" y1="22" y2="15"></line>
+                                    </svg>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="active-projects-card" class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 cursor-pointer animate-fadeIn delay-200" tabindex="0" role="link" aria-label="View active projects">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-sm font-medium text-gray-600">Active Projects</p>
+                                    <p class="text-2xl font-bold text-gray-900 mt-1">1</p>
+                                    <div class="flex items-center mt-2 text-sm text-gray-500">
+                                        <div id="active-projects-sparkline" class="w-full h-8 flex items-end overflow-hidden" aria-label="Active projects trend sparkline"></div>
+                                    </div>
+                                </div>
+                                <div class="p-3 rounded-lg bg-green-500">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trending-up w-6 h-6 text-white" aria-hidden="true">
+                                        <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline>
+                                        <polyline points="16 7 22 7 22 13"></polyline>
+                                    </svg>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="team-members-card" class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 cursor-pointer animate-fadeIn delay-300" tabindex="0" role="link" aria-label="View team members">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-sm font-medium text-gray-600">Team Members</p>
+                                    <p class="text-2xl font-bold text-gray-900 mt-1">5</p>
+                                    <div class="flex items-center mt-2 text-sm text-gray-500">
+                                        <div id="team-members-sparkline" class="w-full h-8 flex items-end overflow-hidden" aria-label="Team members trend sparkline"></div>
+                                    </div>
+                                </div>
+                                <div class="p-3 rounded-lg bg-purple-500">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-users w-6 h-6 text-white" aria-hidden="true">
+                                        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                                        <circle cx="9" cy="7" r="4"></circle>
+                                        <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+                                        <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                                    </svg>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="completed-tasks-card" class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 cursor-pointer animate-fadeIn delay-400" tabindex="0" role="link" aria-label="View completed tasks">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-sm font-medium text-gray-600">Completed Tasks</p>
+                                    <p class="text-2xl font-bold text-gray-900 mt-1">1</p>
+                                    <div class="flex items-center mt-2 text-sm text-gray-500">
+                                        <div id="completed-tasks-sparkline" class="w-full h-8 flex items-end overflow-hidden" aria-label="Completed tasks trend sparkline"></div>
+                                    </div>
+                                </div>
+                                <div class="p-3 rounded-lg bg-orange-500">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check-square w-6 h-6 text-white" aria-hidden="true">
+                                        <path d="m9 11 3 3L22 4"></path>
+                                        <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                                    </svg>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <section aria-labelledby="charts-heading" class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                    <h2 id="charts-heading" class="sr-only">Performance Charts</h2>
+                    <div class="chart-container bg-white rounded-xl shadow-sm border border-gray-100 p-6 animate-fadeIn delay-500">
+                        <h3 class="text-lg font-semibold text-gray-900 mb-4">Task Completion Trend</h3>
+                        <canvas id="taskTrendChart" height="250" aria-label="Task completion trend over the week"></canvas>
+                    </div>
+
+                    <div class="chart-container bg-white rounded-xl shadow-sm border border-gray-100 p-6 animate-fadeIn delay-600">
+                        <h3 class="text-lg font-semibold text-gray-900 mb-4">Team Resource Allocation</h3>
+                        <canvas id="resourceChart" height="250" aria-label="Team resource allocation by department"></canvas>
+                    </div>
+                </section>
+
+                <div class="main-grid-container">
+                    <!-- Project Progress Section -->
+                    <section aria-labelledby="project-progress-heading" class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 transition-all hover:shadow-md relative animate-fadeIn delay-700">
+                        <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-blue-500 to-indigo-600 rounded-t-xl"></div>
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 id="project-progress-heading" class="text-lg font-semibold text-gray-900">Project Progress</h3>
+                            <div class="flex items-center space-x-3">
+                                <div class="relative">
+                                    <button id="project-sort-btn" class="text-gray-500 hover:text-gray-700 text-sm font-medium flex items-center" aria-label="Sort projects">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h13M3 8h9m-9 4h9m5-4v12m0 0l-4-4m4 4l4-4" />
+                                        </svg>
+                                        Sort
+                                    </button>
+                                    <div id="project-sort-menu" class="absolute right-0 mt-2 w-56 bg-white rounded-lg shadow-xl border border-gray-100 z-10 hidden">
+                                        <a href="#" class="project-sort-menu-item" data-sort="name">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-text-cursor-input"><path d="M5 4h14"></path><path d="M19 20h-14"></path><path d="M12 4v16"></path></svg>
+                                            By Name
+                                        </a>
+                                        <a href="#" class="project-sort-menu-item" data-sort="progress">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-bar-chart-2"><path d="M18 20V10"></path><path d="M12 20V4"></path><path d="M6 20v-6"></path></svg>
+                                            By Progress
+                                        </a>
+                                        <a href="#" class="project-sort-menu-item" data-sort="deadline">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-calendar-check"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"></rect><line x1="16" x2="16" y1="2" y2="6"></line><line x1="8" x2="8" y1="2" y2="6"></line><line x1="3" x2="21" y1="10" y2="10"></line><path d="m9 16 2 2 4-4"></path></svg>
+                                            By Deadline
+                                        </a>
+                                    </div>
+                                </div>
+                                <button id="add-project-btn" class="add-project-btn-improved" aria-label="Add new project">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus-circle"><circle cx="12" cy="12" r="10"></circle><path d="M8 12h8"></path><path d="M12 8v8"></path></svg>
+                                    Add Project
+                                </button>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 mb-4 relative" id="project-status-filters" role="group" aria-label="Filter projects by status">
+                            <button class="project-filter-btn-improved active" data-filter="All" aria-current="true">
+                                <span class="flex items-center">
+                                    <span class="w-2 h-2 rounded-full bg-blue-500 mr-2"></span>
+                                    All
+                                    <span class="count-badge">12</span>
+                                </span>
+                            </button>
+                            <button class="project-filter-btn-improved" data-filter="In Progress">
+                                <span class="flex items-center">
+                                    <span class="w-2 h-2 rounded-full bg-blue-500 mr-2"></span>
+                                    In Progress
+                                    <span class="count-badge">5</span>
+                                </span>
+                            </button>
+                            <button class="project-filter-btn-improved" data-filter="Planning">
+                                <span class="flex items-center">
+                                    <span class="w-2 h-2 rounded-full bg-purple-500 mr-2"></span>
+                                    Planning
+                                    <span class="count-badge">3</span>
+                                </span>
+                            </button>
+                            <button class="project-filter-btn-improved" data-filter="Completed">
+                                <span class="flex items-center">
+                                    <span class="w-2 h-2 rounded-full bg-green-500 mr-2"></span>
+                                    Completed
+                                    <span class="count-badge">2</span>
+                                </span>
+                            </button>
+                            <button class="project-filter-btn-improved" data-filter="On Hold">
+                                <span class="flex items-center">
+                                    <span class="w-2 h-2 rounded-full bg-gray-400 mr-2"></span>
+                                    On Hold
+                                    <span class="count-badge">1</span>
+                                </span>
+                            </button>
+                        </div>
+                        <div id="project-progress-list" class="space-y-4" role="list">
+                            <!-- Project items will be dynamically loaded here -->
+                        </div>
+                        <div class="mt-4 flex justify-between items-center">
+                            <span class="text-sm text-gray-500" id="project-count-summary">Showing 5 of 12 projects</span>
+                            <a class="btn-secondary" href="admin_projects.html">View All Projects</a>
+                        </div>
+                    </section>
+                    <!-- Recent Activity Section -->
+                    <section aria-labelledby="recent-activity-heading" class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 transition-all hover:shadow-md animate-fadeIn delay-800">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 id="recent-activity-heading" class="text-lg font-semibold text-gray-900">Recent Activity</h3>
+                        </div>
+                        <div id="activity-filters" class="flex flex-wrap gap-2 mb-4" role="group" aria-label="Filter activity feed">
+                            <button data-filter="all" class="activity-action-btn active" aria-current="true">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-list"><line x1="8" x2="21" y1="6" y2="6"></line><line x1="8" x2="21" y1="12" y2="12"></line><line x1="8" x2="21" y1="18" y2="18"></line><line x1="3" x2="3.01" y1="6" y2="6"></line><line x1="3" x2="3.01" y1="12" y2="12"></line><line x1="3" x2="3.01" y1="18" y2="18"></line></svg>
+                                All
+                            </button>
+                            <button data-filter="task" class="activity-action-btn">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check-square"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+                                Tasks
+                            </button>
+                            <button data-filter="project" class="activity-action-btn">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-folder"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h16Z"></path></svg>
+                                Projects
+                            </button>
+                            <button data-filter="team" class="activity-action-btn">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-users"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                                Team
+                            </button>
+                            <button data-filter="comment" class="activity-action-btn">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-message-square"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                                Comments
+                            </button>
+                        </div>
+                        <div id="activity-feed" class="space-y-3" role="feed" aria-live="polite">
+                            <!-- Activity items will be dynamically loaded here -->
+                        </div>
+                        <div id="activity-feed-loading" class="text-center py-8 hidden">
+                            <div class="spinner w-8 h-8 mx-auto text-blue-500"></div>
+                            <p class="text-gray-500 mt-2">Loading activities...</p>
+                        </div>
+                        <div class="mt-4 text-center">
+                            <button id="load-more-activities" class="btn-secondary">Load More Activities</button>
+                        </div>
+                    </section>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Notification Center Popover -->
+    <div id="notification-center-popover" class="absolute right-4 top-16 w-80 bg-white rounded-md shadow-lg py-1 z-30 hidden" role="dialog" aria-labelledby="notifications-heading">
+        <div class="flex justify-between items-center mb-3 p-4 border-b border-gray-200">
+            <h4 id="notifications-heading" class="font-semibold text-lg text-gray-800">Notifications</h4>
+            <button id="close-notifications" class="text-gray-500 hover:text-gray-700" aria-label="Close notifications">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x" aria-hidden="true">
+                    <path d="M18 6 6 18"></path><path d="m6 6 12 12"></path>
+                </svg>
+            </button>
+        </div>
+        <div id="notifications-list" class="space-y-3 max-h-64 overflow-y-auto p-4 scrollbar-thin" role="list" aria-live="polite">
+            <!-- Notifications will be populated here by JavaScript -->
+        </div>
+        <div class="mt-4 text-center p-4 border-t border-gray-200">
+            <a href="admin_notifications.html" class="text-blue-600 hover:text-blue-800 text-sm">View All Notifications</a>
+        </div>
+    </div>
+
+    <!-- Add Project Modal -->
+    <div id="add-project-modal" class="modal hidden fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center p-4 z-50" role="dialog" aria-modal="true" aria-labelledby="add-project-modal-title">
+        <div class="bg-white rounded-lg shadow-xl max-w-md w-full modal-content">
+            <div class="flex justify-between items-center border-b border-gray-200 p-4">
+                <h3 id="add-project-modal-title" class="text-lg font-semibold text-gray-900">Add New Project</h3>
+                <button class="add-project-modal-close text-gray-400 hover:text-gray-500" aria-label="Close add project form">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M18 6 6 18"></path>
+                        <path d="m6 6 12 12"></path>
+                    </svg>
+                </button>
+            </div>
+            <div class="p-4">
+                <form id="add-project-form">
+                    <div class="mb-4">
+                        <label for="project-name" class="block text-sm font-medium text-gray-700 mb-1">Project Name *</label>
+                        <div class="relative">
+                            <input type="text" id="project-name" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                            <span id="project-name-validation-icon" class="absolute right-3 top-1/2 -translate-y-1/2 hidden">
+                                <!-- SVG for checkmark or exclamation -->
+                            </span>
+                        </div>
+                        <p id="project-name-error" class="mt-1 text-sm text-red-600 hidden">Project name is required</p>
+                    </div>
+                    <div class="mb-4">
+                        <label for="project-client" class="block text-sm font-medium text-gray-700 mb-1">Client</label>
+                        <input type="text" id="project-client" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div class="mb-4">
+                        <label for="project-description" class="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                        <textarea id="project-description" rows="3" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+                    </div>
+                    <div class="mb-4">
+                        <label for="project-start-date" class="block text-sm font-medium text-gray-700 mb-1">Start Date *</label>
+                        <input type="date" id="project-start-date" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                        <p id="project-start-date-error" class="mt-1 text-sm text-red-600 hidden">Start date is required</p>
+                    </div>
+                    <div class="mb-4">
+                        <label for="project-end-date" class="block text-sm font-medium text-gray-700 mb-1">End Date</label>
+                        <input type="date" id="project-end-date" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div class="mb-4">
+                        <label for="project-budget" class="block text-sm font-medium text-gray-700 mb-1">Budget (₱)</label>
+                        <input type="number" id="project-budget" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" min="0" step="100">
+                    </div>
+                    <div class="flex justify-end space-x-3 pt-4 border-t border-gray-200">
+                        <button type="button" class="add-project-modal-close px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            Cancel
+                        </button>
+                        <button type="submit" class="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            Create Project
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Project Details Modal -->
+    <div id="project-details-modal" class="modal hidden fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center p-4 z-50" role="dialog" aria-modal="true" aria-labelledby="project-details-modal-title">
+        <div class="bg-white rounded-lg shadow-xl modal-content">
+            <div class="flex justify-between items-center border-b border-gray-200 p-4">
+                <h3 id="project-details-modal-title" class="text-lg font-semibold text-gray-900">Project Details</h3>
+                <button class="project-details-modal-close text-gray-400 hover:text-gray-500" aria-label="Close project details">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M18 6 6 18"></path>
+                        <path d="m6 6 12 12"></path>
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body p-6 scrollbar-thin">
+                <h4 class="text-xl font-bold text-gray-900 mb-4" id="project-details-name"></h4>
+                <p class="text-gray-600 mb-4" id="project-details-description"></p>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                    <div>
+                        <p class="text-sm font-medium text-gray-500">Client:</p>
+                        <p class="text-gray-800" id="project-details-client"></p>
+                    </div>
+                    <div>
+                        <p class="text-sm font-medium text-gray-500">Project Manager:</p>
+                        <p class="text-gray-800" id="project-details-manager"></p>
+                    </div>
+                    <div>
+                        <p class="text-sm font-medium text-gray-500">Status:</p>
+                        <span class="px-2 py-1 text-xs font-medium rounded-full" id="project-details-status-badge"></span>
+                    </div>
+                    <div>
+                        <p class="text-sm font-medium text-gray-500">Deadline:</p>
+                        <p class="text-gray-800" id="project-details-deadline"></p>
+                    </div>
+                </div>
+
+                <div class="mb-6">
+                    <h5 class="font-semibold text-gray-800 mb-2">Progress</h5>
+                    <div class="w-full bg-gray-200 rounded-full h-2">
+                        <div class="h-2 rounded-full" id="project-details-progress-bar" style="width: 0%;"></div>
+                    </div>
+                    <p class="text-sm text-gray-600 mt-2" id="project-details-progress-text"></p>
+                </div>
+
+                <div class="mb-6">
+                    <h5 class="font-semibold text-gray-800 mb-2">Team Members</h5>
+                    <div id="project-details-team-avatars" class="flex -space-x-2 overflow-hidden">
+                        <!-- Team avatars will be loaded here -->
+                    </div>
+                </div>
+
+                <div class="mb-6">
+                    <h5 class="font-semibold text-gray-800 mb-2">Tasks</h5>
+                    <ul id="project-details-tasks" class="space-y-2">
+                        <!-- Tasks will be loaded here -->
+                        <li class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                            <span class="text-gray-700">Task 1: Design Mockups</span>
+                            <span class="px-2 py-1 text-xs font-medium bg-blue-100 text-blue-700 rounded-full">In Progress</span>
+                        </li>
+                        <li class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                            <span class="text-gray-700">Task 2: Database Setup</span>
+                            <span class="px-2 py-1 text-xs font-medium bg-green-100 text-green-700 rounded-full">Completed</span>
+                        </li>
+                        <li class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                            <span class="text-gray-700">Task 3: User Authentication</span>
+                            <span class="px-2 py-1 text-xs font-medium bg-yellow-100 text-yellow-700 rounded-full">Pending</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <div>
+                    <h5 class="font-semibold text-gray-800 mb-2">Recent Comments</h5>
+                    <div id="project-details-comments" class="space-y-3">
+                        <!-- Comments will be loaded here -->
+                        <div class="bg-gray-50 p-3 rounded-lg text-sm">
+                            <p class="font-medium text-gray-900">John Doe <span class="text-gray-500 text-xs ml-2">2 hours ago</span></p>
+                            <p class="text-gray-700 mt-1">"Initial design mockups look great! Ready for review."</p>
+                        </div>
+                        <div class="bg-gray-50 p-3 rounded-lg text-sm">
+                            <p class="font-medium text-gray-900">Jane Smith <span class="text-gray-500 text-xs ml-2">Yesterday</span></p>
+                            <p class="text-gray-700 mt-1">"Database schema finalized. Starting implementation."</p>
+                        </div>
+                    </div>
+                    <button class="mt-4 text-blue-600 hover:text-blue-800 text-sm font-medium">View All Comments</button>
+                </div>
+
+            </div>
+            <div class="modal-footer flex justify-end space-x-3">
+                <button id="edit-project-btn" type="button" class="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    Edit Project
+                </button>
+                <button type="button" class="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    View Full Project
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Project Modal -->
+    <div id="edit-project-modal" class="modal hidden fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center p-4 z-50">
+        <div class="modal-content bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center border-b border-gray-200 p-4 sticky top-0 bg-white z-10">
+                <h3 class="text-xl font-semibold text-gray-900">Edit Project</h3>
+                <button class="edit-project-modal-close text-gray-400 hover:text-gray-500" aria-label="Close modal">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M18 6 6 18"></path>
+                        <path d="m6 6 12 12"></path>
+                    </svg>
+                </button>
+            </div>
+            <div class="overflow-y-auto p-6">
+                <form id="edit-project-form">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <!-- Left Column -->
+                        <div class="space-y-4">
+                            <!-- Project Name -->
+                            <div class="mb-4">
+                                <label for="edit-project-name" class="block text-sm font-medium text-gray-700 mb-1">Project Name *</label>
+                                <input type="text" id="edit-project-name" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                <p id="edit-project-name-error" class="mt-1 text-sm text-red-600 hidden">Project name is required</p>
+                            </div>
+
+                            <!-- Client -->
+                            <div class="mb-4">
+                                <label for="edit-project-client" class="block text-sm font-medium text-gray-700 mb-1">Client</label>
+                                <input type="text" id="edit-project-client" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+
+                            <!-- Description -->
+                            <div class="mb-4">
+                                <label for="edit-project-description" class="block text-sm font-medium text-gray-700 mb-1">Short Description</label>
+                                <textarea id="edit-project-description" rows="3" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+                            </div>
+
+                            <!-- Full Description -->
+                            <div class="mb-4">
+                                <label for="edit-project-full-description" class="block text-sm font-medium text-gray-700 mb-1">Detailed Description</label>
+                                <textarea id="edit-project-full-description" rows="5" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+                            </div>
+                        </div>
+
+                        <!-- Right Column -->
+                        <div class="space-y-4">
+                            <!-- Status & Priority -->
+                            <div class="grid grid-cols-2 gap-4">
+                                <div class="mb-4">
+                                    <label for="edit-project-status" class="block text-sm font-medium text-gray-700 mb-1">Status *</label>
+                                    <select id="edit-project-status" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                        <option value="planning">Planning</option>
+                                        <option value="in progress">In Progress</option>
+                                        <option value="completed">Completed</option>
+                                        <option value="on hold">On Hold</option>
+                                    </select>
+                                </div>
+
+                                <div class="mb-4">
+                                    <label for="edit-project-priority" class="block text-sm font-medium text-gray-700 mb-1">Priority</label>
+                                    <select id="edit-project-priority" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                        <option value="low">Low</option>
+                                        <option value="medium">Medium</option>
+                                        <option value="high">High</option>
+                                        <option value="critical">Critical</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- Dates -->
+                            <div class="grid grid-cols-2 gap-4">
+                                <div class="mb-4">
+                                    <label for="edit-project-start-date" class="block text-sm font-medium text-gray-700 mb-1">Start Date *</label>
+                                    <input type="date" id="edit-project-start-date" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                    <p id="edit-project-start-date-error" class="mt-1 text-sm text-red-600 hidden">Start date is required</p>
+                                </div>
+
+                                <div class="mb-4">
+                                    <label for="edit-project-end-date" class="block text-sm font-medium text-gray-700 mb-1">End Date</label>
+                                    <input type="date" id="edit-project-end-date" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                </div>
+                            </div>
+
+                            <!-- Budget -->
+                            <div class="mb-4">
+                                <label for="edit-project-budget" class="block text-sm font-medium text-gray-700 mb-1">Budget (₱)</label>
+                                <div class="relative rounded-md shadow-sm">
+                                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                        <span class="text-gray-500 sm:text-sm">₱</span>
+                                    </div>
+                                    <input type="number" id="edit-project-budget" class="block w-full pl-7 pr-12 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" min="0" step="100">
+                                    <div class="absolute inset-y-0 right-0 flex items-center">
+                                        <span class="text-gray-500 text-xs px-2">PHP</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Progress -->
+                            <div class="mb-4">
+                                <label for="edit-project-progress" class="block text-sm font-medium text-gray-700 mb-1">Progress</label>
+                                <div class="flex items-center space-x-2">
+                                    <input type="range" id="edit-project-progress" min="0" max="100" step="1" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                                    <span id="edit-project-progress-value" class="text-sm font-medium text-gray-700 w-12 text-center">0%</span>
+                                </div>
+                            </div>
+
+                            <!-- Tags -->
+                            <div class="mb-4">
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Tags</label>
+                                <div id="edit-project-tags-container" class="flex flex-wrap gap-2 mb-2">
+                                    <!-- Tags will be added here dynamically -->
+                                </div>
+                                <div class="flex">
+                                    <input type="text" id="edit-project-new-tag" placeholder="Add tag" class="flex-1 px-3 py-2 border border-gray-300 rounded-l-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                    <button type="button" id="edit-project-add-tag" class="px-3 py-2 bg-blue-600 text-white rounded-r-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                        Add
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end space-x-3 pt-6 border-t border-gray-200">
+                        <button type="button" class="edit-project-modal-close px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            Cancel
+                        </button>
+                        <button type="submit" class="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            Save Changes
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- Mock Data ---
+            const mockDashboardData = {
+                projectStatistics: {
+                    totalProjects: 15,
+                    totalProjectsHistory: [10, 12, 11, 14, 15],
+                    activeProjects: 8,
+                    activeProjectsHistory: [5, 6, 7, 6, 8],
+                    teamMembers: 25,
+                    teamMembersHistory: [20, 22, 23, 24, 25],
+                    upcomingMilestones: 3,
+                    completedTasks: 120,
+                    completedTasksHistory: [100, 105, 110, 115, 120],
+                },
+                recentActivity: [
+                    { id: 'act1', type: 'task', description: 'Completed "User Authentication"', project: 'Project Alpha', time: '2 hours ago', icon: 'check-circle', color: 'text-green-600', user: 'John Doe', status: 'Completed' },
+                    { id: 'act2', type: 'project', description: 'Created new project "Website Redesign"', project: 'Project Beta', time: 'Yesterday', icon: 'folder-plus', color: 'text-blue-600', user: 'Jane Smith' },
+                    { id: 'act3', type: 'team', description: 'Alice Brown joined the team', member: 'Alice Brown', time: '1 hour ago', icon: 'user-plus', color: 'text-purple-600', user: 'Admin' },
+                    { id: 'act4', type: 'task', description: 'Task "User Profile Update" moved to In Progress', project: 'Project Beta', time: '15 min ago', icon: 'arrow-right', color: 'text-blue-600', user: 'Mike Johnson', status: 'In Progress' },
+                    { id: 'act5', type: 'project', description: 'Archived "Legacy System Migration"', project: 'Project Delta', time: '1 week ago', icon: 'archive', color: 'text-red-600', user: 'David Clark' },
+                    { id: 'act6', type: 'task', description: 'Updated "Payment Gateway Integration"', project: 'Project Alpha', time: '3 hours ago', icon: 'edit', color: 'text-orange-500', user: 'Alice Brown', status: 'In Progress' },
+                    { id: 'act7', type: 'comment', description: 'Added a comment on "Design Mockups"', project: 'Project Beta', time: '45 min ago', icon: 'message-square', color: 'text-gray-600', user: 'Jane Smith' }
+                ],
+                projectProgress: [
+                    { id: 'proj1', name: 'Afflatus HQ Construction', status: 'In Progress', progress: 65, projectManager: 'Alice Johnson', client: 'Afflatus Realty Inc.', projectType: 'Construction', teamAvatars: ['https://api.dicebear.com/7.x/initials/svg?seed=JS', 'https://api.dicebear.com/7.x/initials/svg?seed=MJ', 'https://api.dicebear.com/7.x/initials/svg?seed=AB', 'https://api.dicebear.com/7.x/initials/svg?seed=DC', 'https://api.dicebear.com/7.x/initials/svg?seed=JD'], deadline: '2024-03-15', daysLeft: 45, description: 'Construction of the new Afflatus Headquarters building, including interior design and landscaping.', tasks: [{name: 'Foundation work', status: 'Completed'}, {name: 'Structural framing', status: 'In Progress'}, {name: 'Electrical wiring', status: 'Pending'}] },
+                    { id: 'proj2', name: 'Marilao Property Acquisition', status: 'Planning', progress: 10, projectManager: 'Bob Williams', client: 'Afflatus Realty Inc.', projectType: 'Real Estate', teamAvatars: ['https://api.dicebear.com/7.x/initials/svg?seed=JD', 'https://api.dicebear.com/7.x/initials/svg?seed=JS'], deadline: '2024-06-01', daysLeft: 120, description: 'Acquisition and legal processing for a new property in Marilao for future development.', tasks: [{name: 'Market research', status: 'In Progress'}, {name: 'Legal due diligence', status: 'Pending'}] },
+                    { id: 'proj3', name: 'Digital Marketing Overhaul', status: 'Completed', progress: 100, projectManager: 'Charlie Brown', client: 'Afflatus Realty Inc.', projectType: 'Marketing', teamAvatars: ['https://api.dicebear.com/7.x/initials/svg?seed=MJ', 'https://api.dicebear.com/7.x/initials/svg?seed=DC'], deadline: '2023-12-31', daysLeft: 0, completionDate: '2023-12-28', description: 'Complete revamp of digital marketing strategies, including SEO, social media, and ad campaigns.', tasks: [{name: 'SEO audit', status: 'Completed'}, {name: 'Content strategy', status: 'Completed'}] },
+                    { id: 'proj4', name: 'Internal Tool Development', status: 'On Hold', progress: 30, projectManager: 'Alice Johnson', client: 'Internal', projectType: 'Software', teamAvatars: ['https://api.dicebear.com/7.x/initials/svg?seed=AB'], deadline: '2024-04-30', daysLeft: 90, holdDate: '2024-01-10', description: 'Development of a new internal tool to streamline project reporting and analytics.', tasks: [{name: 'Requirements gathering', status: 'Completed'}, {name: 'Database design', status: 'On Hold'}] },
+                    { id: 'proj5', name: 'Laguna Villa Design', status: 'In Progress', progress: 40, projectManager: 'Diana Miller', client: 'Private Client', projectType: 'Real Estate', teamAvatars: ['https://api.dicebear.com/7.x/initials/svg?seed=JD', 'https://api.dicebear.com/7.x/initials/svg?seed=JS', 'https://api.dicebear.com/7.x/initials/svg?seed=MJ'], deadline: '2024-05-20', daysLeft: 110, description: 'Architectural and interior design for a luxury villa in Laguna.', tasks: [{name: 'Conceptual design', status: 'Completed'}, {name: 'Detailed blueprints', status: 'In Progress'}] }
+                ],
+                notifications: [
+                    { id: 'notif1', message: 'Task "Website Redesign Phase 2" is overdue!', timestamp: '5 mins ago', type: 'alert', read: false },
+                    { id: 'notif2', message: 'You were mentioned in a comment on "Afflatus HQ Construction".', timestamp: '30 mins ago', type: 'mention', read: false },
+                    { id: 'notif3', message: 'Project "CRM Integration" status changed to On Hold.', timestamp: '1 hour ago', type: 'update', read: true },
+                    { id: 'notif4', message: 'New project "Laguna Villa Design" has been assigned.', timestamp: '2 hours ago', type: 'alert', read: true }
+                ]
+            };
+
+            // --- State and DOM Elements ---
+            const state = {
+                timers: { clock: null },
+                elements: {
+                    currentDateTime: document.getElementById('currentDateTime'),
+                    upcomingMilestones: document.getElementById('upcoming-milestones'),
+                    activeProjects: document.querySelector('#active-projects-card .text-2xl'),
+                    teamMembers: document.querySelector('#team-members-card .text-2xl'),
+                    completedTasks: document.querySelector('#completed-tasks-card .text-2xl'),
+                    activityFeed: document.getElementById('activity-feed'),
+                    projectProgressList: document.getElementById('project-progress-list'),
+                    notificationsList: document.getElementById('notifications-list'),
+                    notificationCountSpan: document.getElementById('notification-count'),
+                    addProjectModal: document.getElementById('add-project-modal'),
+                    addProjectForm: document.getElementById('add-project-form'),
+                    projectDetailsModal: document.getElementById('project-details-modal'),
+                    projectCountSummary: document.getElementById('project-count-summary'),
+                },
+                currentActivityFilter: 'all',
+                currentProjectFilter: 'All',
+                currentTeamFilter: 'all',
+                searchQuery: '',
+                currentProjectSort: 'name',
+                backendData: {
+                    projectStatistics: {},
+                    recentActivity: [],
+                    projectProgress: [],
+                    notifications: []
+                }
+            };
+
+            const API_BASE_URL = 'http://localhost/pmt/api';
+
+            // --- Utility Functions ---
+            function formatDate(date, options = {}) {
+                const defaults = { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true };
+                return date.toLocaleString('en-US', { ...defaults, ...options });
+            }
+
+            function createSparkline(data, elementId, color) {
+                const container = document.getElementById(elementId);
+                if (!container) return;
+                container.innerHTML = '';
+                const maxVal = Math.max(...data);
+                if (maxVal === 0) {
+                    container.textContent = 'No data';
+                    return;
+                }
+                data.forEach(val => {
+                    const bar = document.createElement('div');
+                    const height = (val / maxVal) * 100;
+                    bar.className = 'sparkline-bar';
+                    bar.style.height = `${Math.max(5, height)}%`;
+                    bar.style.backgroundColor = color;
+                    bar.setAttribute('data-value', val);
+                    container.appendChild(bar);
+                    bar.addEventListener('click', () => {
+                        alert(`Clicked sparkline bar with value: ${val}`);
+                    });
+                });
+            }
+
+            function applySearchHighlight(text, query) {
+                if (!query) return text;
+                const regex = new RegExp(`(${query})`, 'gi');
+                return text.replace(regex, '<span class="search-highlight">\$1</span>');
+            }
+
+            // --- Dashboard Section Renderers ---
+
+            function updateClock() {
+                const now = new Date();
+                if (state.elements.currentDateTime) {
+                    state.elements.currentDateTime.textContent = formatDate(now);
+                }
+            }
+
+            async function renderDashboardStats() {
+                try {
+                    const response = await fetch(`${API_BASE_URL}/dashboard_stats.php`);
+                    const text = await response.text();
+                    try {
+                        const stats = JSON.parse(text);
+                        state.backendData.projectStatistics = stats;
+
+                        if (state.elements.upcomingMilestones) state.elements.upcomingMilestones.textContent = stats.upcoming_milestones;
+                        if (state.elements.activeProjects) state.elements.activeProjects.textContent = stats.active_projects;
+                        if (state.elements.teamMembers) state.elements.teamMembers.textContent = stats.team_members;
+                        if (state.elements.completedTasks) state.elements.completedTasks.textContent = stats.completed_tasks;
+
+                        createSparkline(stats.totalProjectsHistory, 'total-projects-sparkline', '#6366f1');
+                        createSparkline(stats.activeProjectsHistory, 'active-projects-sparkline', '#10b981');
+                        createSparkline(stats.teamMembersHistory, 'team-members-sparkline', '#8b5cf6');
+                        createSparkline(stats.completedTasksHistory, 'completed-tasks-sparkline', '#f97316');
+                    } catch (jsonError) {
+                        console.error('Error parsing dashboard stats JSON:', jsonError);
+                        console.error('Response text:', text);
+                        if (state.elements.upcomingMilestones) state.elements.upcomingMilestones.textContent = 'Error loading data';
+                        if (state.elements.activeProjects) state.elements.activeProjects.textContent = 'Error loading data';
+                        if (state.elements.teamMembers) state.elements.teamMembers.textContent = 'Error loading data';
+                        if (state.elements.completedTasks) state.elements.completedTasks.textContent = 'Error loading data';
+                    }
+                } catch (error) {
+                    console.error('Error fetching dashboard stats:', error);
+                    if (state.elements.upcomingMilestones) state.elements.upcomingMilestones.textContent = 'Error loading data';
+                    if (state.elements.activeProjects) state.elements.activeProjects.textContent = 'Error loading data';
+                    if (state.elements.teamMembers) state.elements.teamMembers.textContent = 'Error loading data';
+                    if (state.elements.completedTasks) state.elements.completedTasks.textContent = 'Error loading data';
+                }
+            }
+
+            function renderActivityItem(activity) {
+                const activityItem = document.createElement('div');
+                activityItem.className = 'group flex space-x-4 p-4 border-b border-gray-100 last:border-b-0 rounded-lg activity-item-improved animate-fadeIn'; // Added animate-fadeIn
+                activityItem.setAttribute('role', 'listitem');
+                activityItem.setAttribute('data-activity-type', activity.type);
+                activityItem.setAttribute('data-activity-id', activity.id); // For highlighting
+
+                const iconSvgMap = {
+                    'check-circle': `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>`,
+                    'folder-plus': `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path><line x1="12" x2="12" y1="11" y2="17"></line><line x1="9" x2="15" y1="14" y2="14"></line></svg>`,
+                    'user-plus': `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><line x1="19" x2="19" y1="8" y2="14"></line><line x1="22" x2="16" y1="11" y2="11"></line></svg>`,
+                    'arrow-right': `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg>`,
+                    'archive': `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="5" x="2" y="3" rx="1"></rect><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"></path><path d="M10 12h4"></path></svg>`,
+                    'edit': `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>`,
+                    'message-square': `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>`
+                };
+
+                const actionButtons = activity.type === 'team' ? '' : `
+                    <button class="activity-action-btn comment-activity-btn" aria-label="Comment on this activity">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-message-square"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                        Comment
+                    </button>
+                `;
+
+                const contextText = activity.type === 'team' ?
+                    `<span>${applySearchHighlight(activity.member, state.searchQuery)}</span>` :
+                    `<span>${applySearchHighlight(activity.project, state.searchQuery)}</span>`;
+
+                const userAvatar = activity.user ? `<img src="https://api.dicebear.com/7.x/initials/svg?seed=${activity.user.replace(/\s/g, '')}" alt="${activity.user}" class="activity-user-avatar">` : '';
+
+                let statusBadge = '';
+                if (activity.type === 'task' && activity.status) {
+                    let badgeClass = '';
+                    switch (activity.status) {
+                        case 'Completed': badgeClass = 'bg-green-100 text-green-700'; break;
+                        case 'In Progress': badgeClass = 'bg-blue-100 text-blue-700'; break;
+                        case 'Pending': badgeClass = 'bg-yellow-100 text-yellow-700'; break;
+                        default: badgeClass = 'bg-gray-100 text-gray-700'; break;
+                    }
+                    statusBadge = `<span class="activity-status-badge ${badgeClass}">${activity.status}</span>`;
+                }
+
+                activityItem.innerHTML = `
+                    <div class="activity-icon-wrapper ${activity.color.replace('text-', 'bg-').replace('-600', '-100').replace('-500', '-100')}">
+                        ${iconSvgMap[activity.icon] || ''}
+                    </div>
+                    <div class="flex-1">
+                        <div class="flex items-center justify-between">
+                            <p class="text-sm text-gray-900 font-medium">${applySearchHighlight(activity.description, state.searchQuery)}</p>
+                            <span class="text-xs text-gray-500 flex-shrink-0">${activity.time}</span>
+                        </div>
+                        <div class="flex items-center mt-1 text-xs text-gray-500">
+                            ${userAvatar}
+                            <span>${applySearchHighlight(activity.user, state.searchQuery)}</span>
+                            <span class="mx-1">•</span>
+                            ${contextText}
+                            ${statusBadge}
+                        </div>
+                        <div class="mt-2 flex space-x-2 activity-actions-improved">
+                            ${actionButtons}
+                            <button class="activity-action-btn dismiss-activity-btn" aria-label="Dismiss this activity">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+                                Dismiss
+                            </button>
+                        </div>
+                    </div>
+                `;
+
+                // Add event listeners for the new buttons
+                activityItem.querySelector('.comment-activity-btn')?.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    // Show comment input below the activity item
+                    let commentInput = activityItem.querySelector('.comment-input');
+                    if (!commentInput) {
+                        commentInput = document.createElement('div');
+                        commentInput.className = 'comment-input mt-2';
+                        commentInput.innerHTML = `
+                            <textarea class="w-full p-2 border border-gray-300 rounded-md" rows="3" placeholder="Add a comment..."></textarea>
+                            <div class="flex justify-end mt-1 space-x-2">
+                                <button class="btn-secondary px-3 py-1 rounded-md text-sm">Cancel</button>
+                                <button class="btn-primary px-3 py-1 rounded-md text-sm">Submit</button>
+                            </div>
+                        `;
+                        activityItem.appendChild(commentInput);
+
+                        const textarea = commentInput.querySelector('textarea');
+                        const cancelBtn = commentInput.querySelector('.btn-secondary');
+                        const submitBtn = commentInput.querySelector('.btn-primary');
+
+                        cancelBtn.addEventListener('click', () => {
+                            commentInput.remove();
+                        });
+
+                        submitBtn.addEventListener('click', () => {
+                            const commentText = textarea.value.trim();
+                            if (commentText.length === 0) {
+                                alert('Please enter a comment before submitting.');
+                                return;
+                            }
+                            // Add comment to mockDashboardData.recentActivity as a new comment activity
+                            const newComment = {
+                                id: `act${Date.now()}`,
+                                type: 'comment',
+                                description: commentText,
+                                project: activity.description || 'General',
+                                time: 'Just now',
+                                icon: 'message-square',
+                                color: 'text-gray-600',
+                                user: 'Current User'
+                            };
+                            mockDashboardData.recentActivity.unshift(newComment);
+                            updateActivityFeed();
+                        });
+                    } else {
+                        // Toggle visibility
+                        if (commentInput.style.display === 'none' || commentInput.style.display === '') {
+                            commentInput.style.display = 'block';
+                        } else {
+                            commentInput.style.display = 'none';
+                        }
+                    }
+                });
+
+                activityItem.querySelector('.dismiss-activity-btn')?.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    // Find the activity in mock data and remove it
+                    mockDashboardData.recentActivity = mockDashboardData.recentActivity.filter(act => act.id !== activity.id);
+                    updateActivityFeed(); // Re-render the feed
+                });
+
+                return activityItem;
+            }
+
+            async function updateActivityFeed() {
+                if (!state.elements.activityFeed) return;
+                state.elements.activityFeed.innerHTML = '';
+                const loadingSpinner = document.getElementById('activity-feed-loading');
+                loadingSpinner.classList.remove('hidden');
+
+                try {
+                    const response = await fetch(`${API_BASE_URL}/activities.php`);
+                    const text = await response.text();
+                    try {
+                        const activities = JSON.parse(text);
+                        state.backendData.recentActivity = activities; // Store fetched activities
+
+                        const filteredActivities = state.backendData.recentActivity.filter(activity => {
+                            const matchesFilter = state.currentActivityFilter === 'all' || activity.type === state.currentActivityFilter;
+                            const matchesSearch = !state.searchQuery ||
+                                activity.description.toLowerCase().includes(state.searchQuery) ||
+                                activity.project_name?.toLowerCase().includes(state.searchQuery) ||
+                                activity.member_name?.toLowerCase().includes(state.searchQuery) ||
+                                activity.user_name?.toLowerCase().includes(state.searchQuery);
+                            return matchesFilter && matchesSearch;
+                        });
+
+                        if (filteredActivities.length === 0) {
+                            state.elements.activityFeed.innerHTML = `
+                                <div class="empty-state-message">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-clipboard-x"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><path d="M12 2v4"></path><path d="M12 14l4 4"></path><path d="M16 14l-4 4"></path><path d="M8 2h8"></path></svg>
+                                    <p>No activities found for this filter or search query.</p>
+                                    <button class="action-link" onclick="resetActivityFilters()">Clear Filters</button>
+                                </div>
+                            `;
+                        } else {
+                            filteredActivities.forEach(activity => {
+                                state.elements.activityFeed.appendChild(renderActivityItem(activity));
+                            });
+                        }
+
+                        state.elements.activityFeed.querySelectorAll('.activity-item-improved').forEach(item => {
+                            item.addEventListener('click', function() {
+                                this.classList.toggle('highlighted');
+                            });
+                        });
+
+                        const noResultsMsg = document.getElementById('no-search-results');
+                        if (filteredActivities.length === 0) {
+                            noResultsMsg.classList.remove('hidden');
+                        } else {
+                            noResultsMsg.classList.add('hidden');
+                        }
+                    } catch (jsonError) {
+                        console.error('Error parsing activities JSON:', jsonError);
+                        console.error('Response text:', text);
+                        state.elements.activityFeed.innerHTML = `<div class="empty-state-message text-red-500">Error loading activities. Please try again.</div>`;
+                    }
+                } catch (error) {
+                    console.error('Error fetching activities:', error);
+                    state.elements.activityFeed.innerHTML = `<div class="empty-state-message text-red-500">Error loading activities. Please try again.</div>`;
+                } finally {
+                    loadingSpinner.classList.add('hidden');
+                }
+            }
+
+            function renderProjectItem(project) {
+                const projectItem = document.createElement('div');
+                projectItem.className = `p-4 bg-white rounded-lg shadow-xs border border-gray-100 hover:shadow-sm transition-all group cursor-pointer project-card-improved animate-fadeIn`; // Added animate-fadeIn
+                projectItem.setAttribute('role', 'listitem');
+                projectItem.setAttribute('tabindex', '0');
+                projectItem.setAttribute('data-project-id', project.id);
+                projectItem.setAttribute('data-status', project.status.toLowerCase().replace(' ', '-'));
+
+                let progressBarClass = 'project-progress-bar-improved';
+                let statusTextClass = 'text-blue-700';
+                let statusBadgeClass = 'bg-blue-100 text-blue-800';
+                let deadlineText = '';
+                let deadlineClass = '';
+
+                const today = new Date();
+                today.setHours(0,0,0,0);
+                const deadlineDate = project.deadline ? new Date(project.deadline) : null;
+                const daysLeft = deadlineDate ? Math.ceil((deadlineDate - today) / (1000 * 60 * 60 * 24)) : null;
+
+                switch (project.status) {
+                    case 'Completed':
+                        progressBarClass += ' status-completed';
+                        statusTextClass = 'text-green-700';
+                        statusBadgeClass = 'bg-green-100 text-green-800';
+                        deadlineText = `Completed on ${project.completionDate || 'N/A'}`;
+                        break;
+                    case 'On Hold':
+                        progressBarClass += ' status-on-hold';
+                        statusTextClass = 'text-gray-600';
+                        statusBadgeClass = 'bg-gray-100 text-gray-800';
+                        deadlineText = `On hold since ${project.holdDate || 'N/A'}`;
+                        break;
+                    case 'Planning':
+                        progressBarClass += ' status-planning';
+                        statusTextClass = 'text-purple-700';
+                        statusBadgeClass = 'bg-purple-100 text-purple-800';
+                        deadlineText = `Starts ${project.startDate || 'N/A'}`;
+                        break;
+                    default: // In Progress
+                        progressBarClass += ' status-in-progress';
+                        deadlineText = `Due ${project.deadline || 'N/A'}`;
+                        if (daysLeft !== null) {
+                            if (daysLeft < 0) {
+                                deadlineText = `Overdue by ${Math.abs(daysLeft)} days`;
+                                deadlineClass = 'overdue';
+                            } else if (daysLeft <= 7) {
+                                deadlineText = `Due in ${daysLeft} days`;
+                                deadlineClass = 'warning';
+                            } else {
+                                deadlineText = `Due ${project.deadline}`;
+                            }
+                        }
+                        break;
+                }
+
+                const maxAvatars = 3;
+                const teamAvatars = Array.isArray(project.teamAvatars) ? project.teamAvatars : [];
+                const displayedAvatars = teamAvatars.slice(0, maxAvatars);
+                const remainingAvatars = teamAvatars.length - displayedAvatars.length;
+
+                const teamAvatarsHtml = displayedAvatars.map((src, index) =>
+                    `<img class="avatar-item" src="${src}" alt="Team member avatar">`
+                ).join('');
+
+                const moreAvatarsBadge = remainingAvatars > 0 ?
+                    `<div class="more-avatars-badge" title="+${remainingAvatars} more">+${remainingAvatars}</div>` : '';
+
+
+                projectItem.innerHTML = `
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <h4 class="font-medium text-gray-900 group-hover:text-blue-600 transition-colors">${applySearchHighlight(project.name, state.searchQuery)}</h4>
+                            <p class="text-sm text-gray-500 mt-1">${applySearchHighlight(project.projectType, state.searchQuery)} • ${applySearchHighlight(project.client, state.searchQuery)}</p>
+                            <p class="text-xs mt-1 project-deadline-text ${deadlineClass}">${deadlineText}</p>
+                        </div>
+                        <span class="px-2 py-1 text-xs font-medium ${statusBadgeClass} rounded-full">${project.status}</span>
+                    </div>
+                    <div class="mt-3">
+                        <div class="flex justify-between text-sm text-gray-500 mb-1">
+                            <span>Progress</span>
+                            <span>${project.progress}%</span>
+                        </div>
+                        <div class="w-full bg-gray-200 rounded-full h-2">
+                            <div class="${progressBarClass}" style="width: ${project.progress}%"></div>
+                        </div>
+                    </div>
+                    <div class="mt-3 flex justify-between items-center">
+                        <div class="flex items-center avatar-stack-improved">
+                            ${teamAvatarsHtml}
+                            ${moreAvatarsBadge}
+                        </div>
+                        <div class="flex space-x-2">
+                            <button class="p-1 text-gray-400 hover:text-blue-600 transition-colors" aria-label="Quick actions for ${project.name}">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h.01M12 12h.01M19 12h.01M6 12a1 1 0 11-2 0 1 1 0 012 0zm7 0a1 1 0 11-2 0 1 1 0 012 0zm7 0a1 1 0 11-2 0 1 1 0 012 0z" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                `;
+                return projectItem;
+            }
+
+            async function updateProjectProgress() {
+                if (!state.elements.projectProgressList) return;
+                state.elements.projectProgressList.innerHTML = '';
+
+                try {
+                    const response = await fetch(`${API_BASE_URL}/projects.php`);
+                    const text = await response.text();
+                    try {
+                        const projects = JSON.parse(text);
+                        state.backendData.projectProgress = projects; // Store fetched projects
+
+                        let filteredProjects = state.backendData.projectProgress.filter(project => {
+                            const matchesFilter = state.currentProjectFilter === 'All' || project.status === state.currentProjectFilter;
+                            const matchesSearch = !state.searchQuery ||
+                                project.name.toLowerCase().includes(state.searchQuery) ||
+                                project.client.toLowerCase().includes(state.searchQuery) ||
+                                project.project_manager.toLowerCase().includes(state.searchQuery) || // Use project_manager
+                                project.project_type.toLowerCase().includes(state.searchQuery); // Use project_type
+                            return matchesFilter && matchesSearch;
+                        });
+
+                        // Apply sorting
+                        filteredProjects.sort((a, b) => {
+                            switch (state.currentProjectSort) {
+                                case 'name':
+                                    return a.name.localeCompare(b.name);
+                                case 'progress':
+                                    return b.progress - a.progress; // Descending
+                                case 'deadline':
+                                    const dateA = a.end_date ? new Date(a.end_date) : new Date(8640000000000000);
+                                    const dateB = b.end_date ? new Date(b.end_date) : new Date(8640000000000000);
+                                    return dateA - dateB;
+                                default:
+                                    return 0;
+                            }
+                        });
+
+                        if (filteredProjects.length === 0) {
+                            state.elements.projectProgressList.innerHTML = `
+                                <div class="empty-state-message">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-folder-x"><path d="M10 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v1.5"></path><path d="M17.5 14.5 22 19"></path><path d="M22 14.5 17.5 19"></path></svg>
+                                    <p>No projects found matching your criteria.</p>
+                                    <button class="action-link" onclick="resetProjectFilters()">Clear Filters</button>
+                                </div>
+                            `;
+                            state.elements.projectCountSummary.textContent = `Showing 0 of ${state.backendData.projectProgress.length} projects`;
+                        } else {
+                            filteredProjects.forEach(project => {
+                                const projectItem = renderProjectItem(project);
+                                projectItem.addEventListener('click', () => {
+                                    showProjectDetailsModal(project.id);
+                                });
+                                state.elements.projectProgressList.appendChild(projectItem);
+                            });
+                            state.elements.projectCountSummary.textContent = `Showing ${filteredProjects.length} of ${state.backendData.projectProgress.length} projects`;
+                        }
+                    } catch (jsonError) {
+                        console.error('Error parsing projects JSON:', jsonError);
+                        console.error('Response text:', text);
+                        state.elements.projectProgressList.innerHTML = `<div class="empty-state-message text-red-500">Error loading projects. Please try again.</div>`;
+                        state.elements.projectCountSummary.textContent = `Error loading projects`;
+                    }
+                } catch (error) {
+                    console.error('Error fetching projects:', error);
+                    state.elements.projectProgressList.innerHTML = `<div class="empty-state-message text-red-500">Error loading projects. Please try again.</div>`;
+                    state.elements.projectCountSummary.textContent = `Error loading projects`;
+                }
+            }
+
+            function setupProjectSorting() {
+                const sortBtn = document.getElementById('project-sort-btn');
+                const sortMenu = document.getElementById('project-sort-menu');
+
+                if (sortBtn && sortMenu) {
+                    sortBtn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        sortMenu.classList.toggle('hidden');
+                    });
+
+                    document.addEventListener('click', () => {
+                        sortMenu.classList.add('hidden');
+                    });
+
+                    sortMenu.addEventListener('click', (e) => {
+                        const sortOption = e.target.closest('a');
+                        if (sortOption) {
+                            const sortBy = sortOption.dataset.sort;
+                            state.currentProjectSort = sortBy; // Update current sort state
+
+                            // Update button label with icon and trimmed text
+                            sortBtn.innerHTML = `
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h13M3 8h9m-9 4h9m5-4v12m0 0l-4-4m4 4l4-4" />
+                                </svg>
+                                Sort by ${sortOption.textContent.trim()}
+                            `;
+
+                            // Update active class in menu
+                            sortMenu.querySelectorAll('.project-sort-menu-item').forEach(item => {
+                                item.classList.remove('active');
+                            });
+                            sortOption.classList.add('active');
+
+                            updateProjectProgress(); // Re-render with new sort
+                            sortMenu.classList.add('hidden');
+                        }
+                    });
+
+                    // Set initial sort button text and active menu item
+                    const initialSortOption = sortMenu.querySelector(`[data-sort="${state.currentProjectSort}"]`);
+                    if (initialSortOption) {
+                        sortBtn.innerHTML = `
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h13M3 8h9m-9 4h9m5-4v12m0 0l-4-4m4 4l4-4" />
+                            </svg>
+                            Sort by ${initialSortOption.textContent.trim()}
+                        `;
+                        initialSortOption.classList.add('active');
+                    }
+                }
+            }
+
+            function initializeEnhancedFeatures() {
+                setupProjectSorting();
+
+                document.getElementById('load-more-activities')?.addEventListener('click', () => {
+                    alert('Loading more activities...');
+                    // In a real app, this would load more activities from the server
+                    // and append them to state.backendData.recentActivity, then call updateActivityFeed()
+                });
+            }
+
+            async function populateNotifications() {
+                if (!state.elements.notificationsList || !state.elements.notificationCountSpan) return;
+
+                state.elements.notificationsList.innerHTML = '';
+                let unreadCount = 0;
+
+                try {
+                    const response = await fetch(`${API_BASE_URL}/notifications.php`);
+                    const text = await response.text();
+                    try {
+                        const notifications = JSON.parse(text);
+                        state.backendData.notifications = notifications; // Store fetched notifications
+
+                        state.backendData.notifications.forEach(notification => {
+                            const notificationItem = document.createElement('div');
+                            notificationItem.className = `notification-item p-3 border-b border-gray-100 last:border-b-0 ${notification.read ? '' : 'bg-blue-50 highlighted'} animate-fadeIn`;
+                            notificationItem.setAttribute('role', 'listitem');
+                            notificationItem.setAttribute('aria-read', notification.read);
+                            notificationItem.setAttribute('data-notification-id', notification.id);
+
+                            notificationItem.innerHTML = `
+                                <p class="text-sm text-gray-800">${notification.message}</p>
+                                <div class="text-xs text-gray-500 mt-1">${notification.timestamp}</div>
+                                <div class="notification-actions mt-2 flex space-x-2">
+                                    ${!notification.read ? `<button class="text-xs text-blue-600 hover:text-blue-800 font-medium mark-as-read-btn" data-id="${notification.id}">Mark as Read</button>` : ''}
+                                    <button class="text-xs text-gray-500 hover:text-gray-700 font-medium dismiss-notification-btn" data-id="${notification.id}">Dismiss</button>
+                                </div>
+                            `;
+                            state.elements.notificationsList.appendChild(notificationItem);
+
+                            if (!notification.read) {
+                                unreadCount++;
+                            }
+                        });
+
+                        state.elements.notificationCountSpan.textContent = unreadCount > 0 ? unreadCount : '';
+                        state.elements.notificationCountSpan.style.display = unreadCount > 0 ? 'flex' : 'none';
+
+                        state.elements.notificationsList.querySelectorAll('.mark-as-read-btn').forEach(button => {
+                            button.addEventListener('click', async (e) => {
+                                const id = e.target.dataset.id;
+                                try {
+                                    const response = await fetch(`${API_BASE_URL}/notifications.php`, {
+                                        method: 'PUT',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({ id: id })
+                                    });
+                                    const result = await response.json();
+                                    if (result.message) {
+                                        alert(result.message);
+                                        populateNotifications();
+                                    } else {
+                                        alert('Failed to mark as read: ' + result.error);
+                                    }
+                                } catch (error) {
+                                    console.error('Error marking notification as read:', error);
+                                    alert('An error occurred while marking the notification as read.');
+                                }
+                            });
+                        });
+
+                        state.elements.notificationsList.querySelectorAll('.dismiss-notification-btn').forEach(button => {
+                            button.addEventListener('click', async (e) => {
+                                const id = e.target.dataset.id;
+                                try {
+                                    const response = await fetch(`${API_BASE_URL}/notifications.php`, {
+                                        method: 'DELETE',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({ id: id })
+                                    });
+                                    const result = await response.json();
+                                    if (result.message) {
+                                        alert(result.message);
+                                        populateNotifications();
+                                    } else {
+                                        alert('Failed to dismiss notification: ' + result.error);
+                                    }
+                                } catch (error) {
+                                    console.error('Error dismissing notification:', error);
+                                    alert('An error occurred while dismissing the notification.');
+                                }
+                            });
+                        });
+                    } catch (jsonError) {
+                        console.error('Error parsing notifications JSON:', jsonError);
+                        console.error('Response text:', text);
+                        state.elements.notificationsList.innerHTML = `<div class="empty-state-message text-red-500">Error loading notifications.</div>`;
+                        state.elements.notificationCountSpan.textContent = '';
+                        state.elements.notificationCountSpan.style.display = 'none';
+                    }
+                } catch (error) {
+                    console.error('Error fetching notifications:', error);
+                    state.elements.notificationsList.innerHTML = `<div class="empty-state-message text-red-500">Error loading notifications.</div>`;
+                    state.elements.notificationCountSpan.textContent = '';
+                    state.elements.notificationCountSpan.style.display = 'none';
+                }
+            }
+
+            // --- Event Handlers and Setup Functions ---
+
+            function setupSidebarToggle() {
+                const sidebar = document.getElementById('sidebar');
+                const toggleButton = document.getElementById('sidebar-toggle');
+                const toggleIcon = toggleButton?.querySelector('.sidebar-toggle-icon');
+                const sidebarTexts = sidebar?.querySelectorAll('.sidebar-text');
+                const sidebarIcons = sidebar?.querySelectorAll('.sidebar-icon');
+                const sidebarLogo = sidebar?.querySelector('.sidebar-logo');
+
+                if (sidebar && toggleButton && toggleIcon && sidebarTexts && sidebarIcons && sidebarLogo) {
+                    const toggleSidebar = () => {
+                        sidebar.classList.toggle('sidebar-collapsed');
+                        sidebar.classList.toggle('sidebar-expanded');
+                        toggleIcon.classList.toggle('rotate-180');
+
+                        sidebarTexts.forEach(el => {
+                            el.classList.toggle('hidden');
+                        });
+                        sidebarIcons.forEach(el => {
+                            el.classList.toggle('mr-3');
+                            el.classList.toggle('mx-auto');
+                        });
+                        sidebarLogo.classList.toggle('hidden');
+
+                        if (sidebar.classList.contains('sidebar-collapsed')) {
+                            localStorage.setItem('sidebarCollapsed', 'true');
+                        } else {
+                            localStorage.removeItem('sidebarCollapsed');
+                        }
+                    };
+
+                    // Initial state based on localStorage
+                    if (localStorage.getItem('sidebarCollapsed') === 'true') {
+                        sidebar.classList.add('sidebar-collapsed');
+                        sidebar.classList.remove('sidebar-expanded');
+                        toggleIcon.classList.add('rotate-180');
+                        sidebarTexts.forEach(el => {
+                            el.classList.add('hidden');
+                        });
+                        sidebarIcons.forEach(el => {
+                            el.classList.remove('mr-3');
+                            el.classList.add('mx-auto');
+                        });
+                        sidebarLogo.classList.add('hidden');
+                    }
+
+                    toggleButton.addEventListener('click', toggleSidebar);
+                }
+            }
+
+            function setupCardClickHandlers() {
+                document.getElementById('active-projects-card')?.addEventListener('click', () => window.location.href = 'admin_projects.html');
+                document.getElementById('team-members-card')?.addEventListener('click', () => window.location.href = 'admin_employee.html');
+                document.getElementById('upcoming-milestones-card')?.addEventListener('click', () => window.location.href = 'admin_calendar.html');
+                document.getElementById('completed-tasks-card')?.addEventListener('click', () => window.location.href = 'admin_reports.html');
+            }
+
+            function setupActivityFilterButtons() {
+                const filtersContainer = document.getElementById('activity-filters');
+                if (!filtersContainer) return;
+
+                filtersContainer.addEventListener('click', (e) => {
+                    const targetButton = e.target.closest('button');
+                    if (targetButton) {
+                        state.currentActivityFilter = targetButton.dataset.filter;
+
+                        filtersContainer.querySelectorAll('button').forEach(btn => {
+                            btn.classList.remove('active');
+                            btn.removeAttribute('aria-current');
+                        });
+                        targetButton.classList.add('active');
+                        targetButton.setAttribute('aria-current', 'true');
+
+                        updateActivityFeed();
+                    }
+                });
+            }
+
+            function setupProjectProgressFilters() {
+                const filtersContainer = document.getElementById('project-status-filters');
+                if (!filtersContainer) return;
+
+                filtersContainer.addEventListener('click', (e) => {
+                    const targetButton = e.target.closest('button');
+                    if (targetButton) {
+                        state.currentProjectFilter = targetButton.dataset.filter;
+
+                        filtersContainer.querySelectorAll('button').forEach(btn => {
+                            btn.classList.remove('active');
+                            btn.removeAttribute('aria-current');
+                        });
+                        targetButton.classList.add('active');
+                        targetButton.setAttribute('aria-current', 'true');
+
+                        updateProjectProgress();
+                    }
+                });
+            }
+
+            function setupNotificationCenter() {
+                const bellIcon = document.getElementById('notification-bell');
+                const notificationPopover = document.getElementById('notification-center-popover');
+                const closeButton = document.getElementById('close-notifications');
+
+                if (bellIcon && notificationPopover && closeButton) {
+                    bellIcon.addEventListener('click', (event) => {
+                        event.stopPropagation();
+                        const isHidden = notificationPopover.classList.toggle('hidden');
+                        notificationPopover.classList.toggle('show', !isHidden);
+                        bellIcon.setAttribute('aria-expanded', !isHidden);
+                    });
+
+                    closeButton.addEventListener('click', () => {
+                        notificationPopover.classList.add('hidden');
+                        notificationPopover.classList.remove('show');
+                        bellIcon.setAttribute('aria-expanded', 'false');
+                    });
+
+                    document.addEventListener('click', (event) => {
+                        if (!notificationPopover.contains(event.target) && !bellIcon.contains(event.target)) {
+                            notificationPopover.classList.add('hidden');
+                            notificationPopover.classList.remove('show');
+                            bellIcon.setAttribute('aria-expanded', 'false');
+                        }
+                    });
+                }
+            }
+
+            function setupProfileDropdown() {
+                const profileToggle = document.getElementById('profile-menu-toggle');
+                const dropdownMenu = document.getElementById('profile-dropdown-menu');
+                const logoutButton = document.getElementById('logout-button');
+
+                if (profileToggle && dropdownMenu) {
+                    profileToggle.addEventListener('click', (event) => {
+                        event.stopPropagation();
+                        const isHidden = dropdownMenu.classList.toggle('hidden');
+                        dropdownMenu.classList.toggle('show', !isHidden);
+                        profileToggle.setAttribute('aria-expanded', !isHidden);
+                    });
+
+                    document.addEventListener('click', (event) => {
+                        if (!dropdownMenu.contains(event.target) && !profileToggle.contains(event.target)) {
+                            dropdownMenu.classList.add('hidden');
+                            dropdownMenu.classList.remove('show');
+                            profileToggle.setAttribute('aria-expanded', 'false');
+                        }
+                    });
+                }
+
+                if (logoutButton) {
+                    logoutButton.addEventListener('click', (event) => {
+                        event.preventDefault();
+                        window.location.href = 'login.html';
+                    });
+                }
+            }
+
+            // --- Form Validation Logic ---
+            const validators = {
+                required: (value) => value.trim() !== '',
+                minLength: (value, min) => value.length >= min,
+                maxLength: (value, max) => value.length <= max,
+                futureDate: (value) => {
+                    if (!value) return false;
+                    const selectedDate = new Date(value);
+                    const today = new Date();
+                    today.setHours(0, 0, 0, 0);
+                    return selectedDate >= today;
+                }
+            };
+
+            function getFieldValidator(field) {
+                return (value) => {
+                    let isValid = true;
+                    const fieldId = field.id;
+                    const errorElement = document.getElementById(`${fieldId}-error`);
+
+                    const validationIcon = field.closest('.relative')?.querySelector(`#${fieldId}-validation-icon`);
+                    if (validationIcon) {
+                        validationIcon.classList.remove('hidden');
+                        if (isValid) {
+                            validationIcon.innerHTML = '<svg class="w-4 h-4 text-green-500" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg>';
+                        } else {
+                            validationIcon.innerHTML = '<svg class="w-4 h-4 text-red-500" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"></path></svg>';
+                        }
+                    }
+
+                    // Required validation
+                    if (field.required && !validators.required(value)) {
+                        isValid = false;
+                        if (errorElement) errorElement.textContent = `${field.labels[0].textContent.replace('*', '').trim()} is required.`;
+                    } else if (field.dataset.minlength && !validators.minLength(value, parseInt(field.dataset.minlength))) {
+                        isValid = false;
+                        if (errorElement) errorElement.textContent = `${field.labels[0].textContent.replace('*', '').trim()} must be at least ${field.dataset.minlength} characters.`;
+                    } else if (field.type === 'date' && field.id === 'project-start-date' && !validators.futureDate(value)) {
+                        // This validation was for project-deadline, adjusted for project-start-date
+                        // If start date can be past, remove this. Assuming it should be current or future.
+                        isValid = false;
+                        if (errorElement) errorElement.textContent = `Start date must be a current or future date.`;
+                    }
+                    // Add more specific validations here if needed
+
+                    if (!isValid) {
+                        field.classList.add('input-error');
+                        field.classList.remove('input-success');
+                        if (errorElement) errorElement.style.display = 'block';
+                    } else {
+                        field.classList.remove('input-error');
+                        field.classList.add('input-success');
+                        if (errorElement) errorElement.style.display = 'none';
+                    }
+                    return isValid;
+                };
+            }
+
+            function setupFormValidation(form) {
+                const fields = form.querySelectorAll('input[required], select[required], textarea[required], input[data-minlength]');
+                fields.forEach(field => {
+                    const validate = getFieldValidator(field);
+                    field.addEventListener('input', () => validate(field.value));
+                    field.addEventListener('blur', () => validate(field.value));
+                });
+
+                form.addEventListener('submit', (e) => {
+                    let formIsValid = true;
+                    fields.forEach(field => {
+                        if (!getFieldValidator(field)(field.value)) {
+                            formIsValid = false;
+                        }
+                    });
+                    if (!formIsValid) {
+                        e.preventDefault();
+                        alert('Please correct the errors in the form.');
+                    }
+                });
+            }
+
+            function setupAddProjectModal() {
+                const addProjectBtn = document.getElementById('add-project-btn');
+                const addProjectModalCloseBtns = document.querySelectorAll('.add-project-modal-close');
+
+                if (addProjectBtn) {
+                    addProjectBtn.addEventListener('click', () => {
+                        state.elements.addProjectModal.classList.remove('hidden');
+                        state.elements.addProjectModal.classList.add('show');
+                        state.elements.addProjectModal.setAttribute('aria-hidden', 'false');
+                        document.body.classList.add('modal-open');
+                        state.elements.addProjectForm.reset();
+                        state.elements.addProjectForm.querySelectorAll('.input-error, .input-success').forEach(el => {
+                            el.classList.remove('input-error', 'input-success');
+                        });
+                        state.elements.addProjectForm.querySelectorAll('.form-error').forEach(el => {
+                            el.style.display = 'none';
+                        });
+                        state.elements.addProjectForm.querySelectorAll('[id$="-validation-icon"]').forEach(el => {
+                            el.classList.add('hidden');
+                        });
+                    });
+                }
+
+                addProjectModalCloseBtns.forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        state.elements.addProjectModal.classList.remove('show');
+                        state.elements.addProjectModal.classList.add('hidden');
+                        state.elements.addProjectModal.setAttribute('aria-hidden', 'true');
+                        document.body.classList.remove('modal-open');
+                    });
+                });
+
+                window.addEventListener('click', (event) => {
+                    if (event.target === state.elements.addProjectModal) {
+                        state.elements.addProjectModal.classList.remove('show');
+                        state.elements.addProjectModal.classList.add('hidden');
+                        state.elements.addProjectModal.setAttribute('aria-hidden', 'true');
+                        document.body.classList.remove('modal-open');
+                    }
+                });
+
+                if (state.elements.addProjectForm) {
+                    setupFormValidation(state.elements.addProjectForm);
+                    state.elements.addProjectForm.addEventListener('submit', async (e) => {
+                        e.preventDefault();
+
+                        const projectName = document.getElementById('project-name').value;
+                        const projectClient = document.getElementById('project-client').value;
+                        const projectDescription = document.getElementById('project-description').value;
+                        const projectStartDate = document.getElementById('project-start-date').value;
+                        const projectEndDate = document.getElementById('project-end-date').value;
+                        const projectBudget = document.getElementById('project-budget').value;
+
+                        const newProjectData = {
+                            name: projectName,
+                            client: projectClient,
+                            description: projectDescription,
+                            start_date: projectStartDate,
+                            end_date: projectEndDate || null,
+                            budget: projectBudget || 0,
+                            status: 'Planning',
+                            project_manager: 'John Doe' // Default manager for new projects
+                        };
+
+                        try {
+                            const response = await fetch(`${API_BASE_URL}/projects.php`, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify(newProjectData)
+                            });
+                            const result = await response.json();
+
+                            if (result.message) {
+                                alert(`Project "${projectName}" created successfully!`);
+                                state.elements.addProjectModal.classList.remove('show');
+                                state.elements.addProjectModal.classList.add('hidden');
+                                state.elements.addProjectModal.setAttribute('aria-hidden', 'true');
+                                document.body.classList.remove('modal-open');
+                                state.elements.addProjectForm.reset();
+                                updateProjectProgress(); // Re-render the list
+                                renderDashboardStats(); // Update stats
+                                updateProjectFilterCounts(); // Update filter counts
+
+                                // Log activity for new project creation
+                                const activityLog = {
+                                    type: 'project',
+                                    description: `Created new project "${projectName}"`,
+                                    project_name: projectName,
+                                    icon: 'folder-plus',
+                                    color: 'text-blue-600',
+                                    user_name: 'John Doe' // Replace with actual logged-in user
+                                };
+                                await fetch(`${API_BASE_URL}/activities.php`, {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify(activityLog)
+                                });
+                                updateActivityFeed(); // Update activity feed
+                            } else {
+                                alert('Failed to create project: ' + result.error);
+                            }
+                        } catch (error) {
+                            console.error('Error creating project:', error);
+                            alert('An error occurred while creating the project.');
+                        }
+                    });
+                }
+            }
+
+            async function showProjectDetailsModal(projectId) {
+                const modal = state.elements.projectDetailsModal;
+                document.body.classList.add('modal-open');
+
+                try {
+                    const response = await fetch(`${API_BASE_URL}/projects.php?id=${projectId}`);
+                    const project = await response.json();
+
+                    if (project.error) {
+                        alert('Error fetching project details: ' + project.error);
+                        return;
+                    }
+
+                    document.getElementById('project-details-modal-title').textContent = project.name;
+                    document.getElementById('project-details-name').textContent = project.name;
+                    document.getElementById('project-details-description').textContent = project.description;
+                    document.getElementById('project-details-client').textContent = project.client;
+                    document.getElementById('project-details-manager').textContent = project.project_manager; // Use project_manager
+                    document.getElementById('project-details-deadline').textContent = project.end_date; // Use end_date
+
+                    const statusBadge = document.getElementById('project-details-status-badge');
+                    statusBadge.textContent = project.status;
+                    statusBadge.className = `px-2 py-1 text-xs font-medium rounded-full`;
+                    switch (project.status) {
+                        case 'Completed': statusBadge.classList.add('bg-green-100', 'text-green-800'); break;
+                        case 'On Hold': statusBadge.classList.add('bg-gray-100', 'text-gray-800'); break;
+                        case 'Planning': statusBadge.classList.add('bg-purple-100', 'text-purple-800'); break;
+                        default: statusBadge.classList.add('bg-blue-100', 'text-blue-800'); break;
+                    }
+
+                    const progressBar = document.getElementById('project-details-progress-bar');
+                    progressBar.style.width = `${project.progress}%`;
+                    progressBar.className = `h-2 rounded-full`;
+                    switch (project.status) {
+                        case 'Completed': progressBar.classList.add('bg-green-600'); break;
+                        case 'On Hold': progressBar.classList.add('bg-gray-400'); break;
+                        case 'Planning': progressBar.classList.add('bg-purple-600'); break;
+                        default: progressBar.classList.add('bg-blue-600'); break;
+                    }
+                    document.getElementById('project-details-progress-text').textContent = `${project.progress}% Complete`;
+
+                    // Team Avatars
+                    const teamAvatarsContainer = document.getElementById('project-details-team-avatars');
+                    teamAvatarsContainer.innerHTML = '';
+                    if (Array.isArray(project.teamAvatars) && project.teamAvatars.length > 0) {
+                        project.teamAvatars.forEach(avatarUrl => {
+                            const img = document.createElement('img');
+                            img.src = avatarUrl;
+                            img.alt = 'Team member';
+                            img.className = 'avatar-item'; // Use the improved avatar styling
+                            teamAvatarsContainer.appendChild(img);
+                        });
+                    } else {
+                        teamAvatarsContainer.innerHTML = '<p class="text-gray-500 text-sm">No team members assigned.</p>';
+                    }
+
+
+                    const tasksList = document.getElementById('project-details-tasks');
+                    tasksList.innerHTML = '';
+                    if (Array.isArray(project.tasks) && project.tasks.length > 0) {
+                        tasksList.innerHTML = project.tasks.map(task => {
+                            let taskStatusClass = '';
+                            switch (task.status) {
+                                case 'Completed': taskStatusClass = 'bg-green-100 text-green-700'; break;
+                                case 'In Progress': taskStatusClass = 'bg-blue-100 text-blue-700'; break;
+                                case 'Pending': taskStatusClass = 'bg-yellow-100 text-yellow-700'; break;
+                                default: taskStatusClass = 'bg-gray-100 text-gray-700'; break;
+                            }
+                            return `
+                                <li class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                                    <span class="text-gray-700">${task.name}</span>
+                                    <span class="px-2 py-1 text-xs font-medium ${taskStatusClass} rounded-full">${task.status}</span>
+                                </li>
+                            `;
+                        }).join('');
+                    } else {
+                        tasksList.innerHTML = '<p class="text-gray-500">No tasks defined for this project.</p>';
+                    }
+
+                    // Mock comments for now (you'd fetch these from a 'comments' API endpoint)
+                    const commentsList = document.getElementById('project-details-comments');
+                    commentsList.innerHTML = `
+                        <div class="bg-gray-50 p-3 rounded-lg text-sm">
+                            <p class="font-medium text-gray-900">John Doe <span class="text-gray-500 text-xs ml-2">2 hours ago</span></p>
+                            <p class="text-gray-700 mt-1">"Initial design mockups look great! Ready for review."</p>
+                        </div>
+                        <div class="bg-gray-50 p-3 rounded-lg text-sm">
+                            <p class="font-medium text-gray-900">Jane Smith <span class="text-gray-500 text-xs ml-2">Yesterday</span></p>
+                            <p class="text-gray-700 mt-1">"Database schema finalized. Starting implementation."</p>
+                        </div>
+                    `;
+
+                    modal.classList.remove('hidden');
+                    modal.classList.add('show');
+                    modal.setAttribute('aria-hidden', 'false');
+
+                    // Store current project ID for editing
+                    modal.dataset.currentProjectId = projectId;
+
+                } catch (error) {
+                    console.error('Error fetching project details:', error);
+                    alert('An error occurred while loading project details.');
+                    document.body.classList.remove('modal-open');
+                }
+            }
+
+            function setupProjectDetailsModal() {
+                const modal = state.elements.projectDetailsModal;
+                const closeBtns = modal.querySelectorAll('.project-details-modal-close');
+
+                closeBtns.forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        modal.classList.remove('show');
+                        modal.classList.add('hidden');
+                        modal.setAttribute('aria-hidden', 'true');
+                        document.body.classList.remove('modal-open');
+                    });
+                });
+
+                window.addEventListener('click', (event) => {
+                    if (event.target === modal) {
+                        modal.classList.remove('show');
+                        modal.classList.add('hidden');
+                        modal.setAttribute('aria-hidden', 'true');
+                        document.body.classList.remove('modal-open');
+                    }
+                });
+            }
+
+            function updateProjectFilterCounts() {
+                const filtersContainer = document.getElementById('project-status-filters');
+                if (!filtersContainer || !state.backendData.projectProgress) return;
+
+                const allProjects = state.backendData.projectProgress;
+                const counts = {
+                    'All': allProjects.length,
+                    'In Progress': allProjects.filter(p => p.status === 'In Progress').length,
+                    'Planning': allProjects.filter(p => p.status === 'Planning').length,
+                    'Completed': allProjects.filter(p => p.status === 'Completed').length,
+                    'On Hold': allProjects.filter(p => p.status === 'On Hold').length,
+                };
+
+                filtersContainer.querySelectorAll('.project-filter-btn-improved').forEach(btn => {
+                    const filterType = btn.dataset.filter;
+                    const countBadge = btn.querySelector('.count-badge');
+                    if (countBadge) {
+                        countBadge.textContent = counts[filterType] || 0;
+                    }
+                });
+            }
+
+            // --- Chart Initialization ---
+            function initCharts() {
+                const ctxTask = document.getElementById("taskTrendChart").getContext("2d");
+                new Chart(ctxTask, {
+                    type: "line",
+                    data: {
+                        labels: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+                        datasets: [{
+                            label: "Tasks Completed",
+                            data: [3, 5, 4, 6, 8, 2, 7],
+                            borderColor: "#3b82f6", // blue-500
+                            backgroundColor: "rgba(59, 130, 246, 0.1)", // blue-500 with transparency
+                            tension: 0.4,
+                            fill: true,
+                            pointBackgroundColor: "#3b82f6",
+                            pointBorderColor: "#fff",
+                            pointHoverBackgroundColor: "#2563eb",
+                            pointHoverBorderColor: "#fff"
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: true,
+                                position: 'top',
+                                labels: {
+                                    font: {
+                                        family: 'Inter',
+                                        size: 13
+                                    },
+                                    color: '#4b5563' // gray-700
+                                },
+                                onClick: (e, legendItem, legend) => {
+                                    const chart = legend.chart;
+                                    const index = legendItem.datasetIndex;
+                                    chart.data.datasets[index].hidden = !chart.data.datasets[index].hidden;
+                                    chart.update();
+                                }
+                            },
+                            tooltip: {
+                                mode: 'index',
+                                intersect: false,
+                                backgroundColor: 'rgba(0,0,0,0.8)',
+                                titleFont: { family: 'Inter', size: 14, weight: 'bold' },
+                                bodyFont: { family: 'Inter', size: 12 },
+                                padding: 10,
+                                cornerRadius: 6
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                grid: {
+                                    color: '#e5e7eb' // gray-200
+                                },
+                                ticks: {
+                                    font: { family: 'Inter', size: 12 },
+                                    color: '#6b7280' // gray-500
+                                }
+                            },
+                            x: {
+                                grid: {
+                                    display: false
+                                },
+                                ticks: {
+                                    font: { family: 'Inter', size: 12 },
+                                    color: '#6b7280' // gray-500
+                                }
+                            }
+                        }
+                    }
+                });
+
+                const ctxResource = document.getElementById("resourceChart").getContext("2d");
+                new Chart(ctxResource, {
+                    type: "doughnut",
+                    data: {
+                        labels: ["Development", "Design", "QA", "Management"],
+                        datasets: [{
+                            label: "Resources",
+                            data: [12, 8, 5, 4],
+                            backgroundColor: [
+                                "#3b82f6",
+                                "#f97316",
+                                "#10b981",
+                                "#6366f1"
+                            ],
+                            hoverOffset: 8,
+                            borderColor: '#fff',
+                            borderWidth: 2
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: "bottom",
+                                labels: {
+                                    boxWidth: 14,
+                                    padding: 20,
+                                    font: {
+                                        family: 'Inter',
+                                        size: 13
+                                    },
+                                    color: '#4b5563'
+                                }
+                            },
+                            tooltip: {
+                                backgroundColor: 'rgba(0,0,0,0.8)',
+                                titleFont: { family: 'Inter', size: 14, weight: 'bold' },
+                                bodyFont: { family: 'Inter', size: 12 },
+                                padding: 10,
+                                cornerRadius: 6,
+                                callbacks: {
+                                    label: function(context) {
+                                        let label = context.label || '';
+                                        if (label) {
+                                            label += ': ';
+                                        }
+                                        if (context.parsed !== null) {
+                                            label += context.parsed + ' members';
+                                        }
+                                        return label;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            function handleSidebarResponsiveness() {
+                const sidebar = document.getElementById('sidebar');
+                const toggleIcon = document.getElementById('sidebar-toggle').querySelector('.sidebar-toggle-icon');
+                const sidebarTexts = sidebar.querySelectorAll('.sidebar-text');
+                const sidebarIcons = sidebar.querySelectorAll('.sidebar-icon');
+                const sidebarLogo = sidebar.querySelector('.sidebar-logo');
+
+                if (window.innerWidth < 768) {
+                    if (!sidebar.classList.contains('sidebar-collapsed')) {
+                        sidebar.classList.add('sidebar-collapsed');
+                        sidebar.classList.remove('sidebar-expanded');
+                        toggleIcon.classList.add('rotate-180');
+                        sidebarTexts.forEach(el => el.classList.add('hidden'));
+                        sidebarIcons.forEach(el => { el.classList.remove('mr-3'); el.classList.add('mx-auto'); });
+                        sidebarLogo.classList.add('hidden');
+                    }
+                } else {
+                    if (localStorage.getItem('sidebarCollapsed') !== 'true') {
+                        sidebar.classList.remove('sidebar-collapsed');
+                        sidebar.classList.add('sidebar-expanded');
+                        toggleIcon.classList.remove('rotate-180');
+                        sidebarTexts.forEach(el => el.classList.remove('hidden'));
+                        sidebarIcons.forEach(el => { el.classList.add('mr-3'); el.classList.remove('mx-auto'); });
+                        sidebarLogo.classList.remove('hidden');
+                    }
+                }
+            }
+            window.addEventListener('resize', handleSidebarResponsiveness);
+
+
+            // --- Global Search ---
+            function setupGlobalSearch() {
+                const searchInput = document.getElementById("dashboardSearch");
+                const clearSearchBtn = searchInput.nextElementSibling;
+
+                searchInput.addEventListener("input", () => {
+                    state.searchQuery = searchInput.value.toLowerCase();
+                    updateActivityFeed();
+                    updateProjectProgress();
+                    if (searchInput.value.length > 0) {
+                        clearSearchBtn.style.display = 'block';
+                    } else {
+                        clearSearchBtn.style.display = 'none';
+                    }
+                });
+
+                clearSearchBtn.addEventListener('click', () => {
+                    searchInput.value = '';
+                    state.searchQuery = '';
+                    updateActivityFeed();
+                    updateProjectProgress();
+                    clearSearchBtn.style.display = 'none';
+                });
+            }
+
+            // --- Reset Filters Functions (for empty states) ---
+            window.resetActivityFilters = function() {
+                state.currentActivityFilter = 'all';
+                document.querySelector('#activity-filters button[data-filter="all"]').click();
+                state.searchQuery = '';
+                document.getElementById('dashboardSearch').value = '';
+                document.getElementById('dashboardSearch').nextElementSibling.style.display = 'none';
+                updateActivityFeed();
+            };
+
+            window.resetProjectFilters = function() {
+                state.currentProjectFilter = 'All';
+                document.querySelector('#project-status-filters button[data-filter="All"]').click();
+                state.searchQuery = '';
+                document.getElementById('dashboardSearch').value = '';
+                document.getElementById('dashboardSearch').nextElementSibling.style.display = 'none';
+                updateProjectProgress();
+            };
+
+            // --- Initial Page Load ---
+            async function initializeDashboard() {
+                updateClock();
+                state.timers.clock = setInterval(updateClock, 1000);
+
+                await renderDashboardStats();
+                await updateActivityFeed();
+                await updateProjectProgress();
+                await populateNotifications();
+                initCharts();
+                updateProjectFilterCounts();
+                setupSidebarToggle();
+                setupCardClickHandlers();
+                setupActivityFilterButtons();
+                setupProjectProgressFilters();
+                setupNotificationCenter();
+                setupProfileDropdown();
+                setupAddProjectModal();
+                setupProjectDetailsModal();
+                setupGlobalSearch();
+                initializeEnhancedFeatures();
+                handleSidebarResponsiveness(); 
+            }
+
+            initializeDashboard();
+
+            window.addEventListener('beforeunload', () => {
+                clearInterval(state.timers.clock);
+            });
+
+        });
+
+        const editProjectBtn = document.getElementById('edit-project-btn');
+        const editProjectModal = document.getElementById('edit-project-modal');
+        const editProjectModalCloseBtns = editProjectModal.querySelectorAll('.edit-project-modal-close');
+
+        async function populateEditProjectModal() {
+            const currentProjectId = document.getElementById('project-details-modal').dataset.currentProjectId;
+            if (!currentProjectId) {
+                alert('No project selected for editing.');
+                return;
+            }
+
+            try {
+                const response = await fetch(`http://localhost/pmt/api/projects.php?id=${currentProjectId}`);
+                const project = await response.json();
+
+                if (project.error) {
+                    alert('Error fetching project for editing: ' + project.error);
+                    return;
+                }
+
+                const projectNameInput = document.getElementById('edit-project-name');
+                const projectClientInput = document.getElementById('edit-project-client');
+                const projectShortDescInput = document.getElementById('edit-project-description');
+                const projectFullDescInput = document.getElementById('edit-project-full-description');
+                const projectStatusSelect = document.getElementById('edit-project-status');
+                const projectPrioritySelect = document.getElementById('edit-project-priority');
+                const projectStartDateInput = document.getElementById('edit-project-start-date');
+                const projectEndDateInput = document.getElementById('edit-project-end-date');
+                const projectBudgetInput = document.getElementById('edit-project-budget');
+                const projectProgressInput = document.getElementById('edit-project-progress');
+                const projectProgressValue = document.getElementById('edit-project-progress-value');
+
+                if (projectNameInput) projectNameInput.value = project.name || '';
+                if (projectClientInput) projectClientInput.value = project.client || '';
+                if (projectShortDescInput) projectShortDescInput.value = project.description || '';
+                if (projectFullDescInput) projectFullDescInput.value = project.full_description || '';
+                if (projectStatusSelect) projectStatusSelect.value = project.status.toLowerCase() || 'planning';
+                if (projectPrioritySelect) projectPrioritySelect.value = project.priority || 'medium';
+                if (projectStartDateInput) projectStartDateInput.value = project.start_date || '';
+                if (projectEndDateInput) projectEndDateInput.value = project.end_date || '';
+                if (projectBudgetInput) projectBudgetInput.value = project.budget || 0;
+                if (projectProgressInput) {
+                    projectProgressInput.value = project.progress || 0;
+                    projectProgressInput.dispatchEvent(new Event('input'));
+                }
+                if (projectProgressValue) projectProgressValue.textContent = `${project.progress || 0}%`;
+
+                const tagsContainer = document.getElementById('edit-project-tags-container');
+                if (tagsContainer) {
+                    tagsContainer.innerHTML = ''; 
+                }
+
+            } catch (error) {
+                console.error('Error populating edit project modal:', error);
+                alert('An error occurred while preparing the edit form.');
+            }
+        }
+
+
+        if (editProjectBtn && editProjectModal) {
+            editProjectBtn.addEventListener('click', async () => {
+                await populateEditProjectModal();
+                editProjectModal.classList.remove('hidden');
+                editProjectModal.classList.add('show');
+                editProjectModal.setAttribute('aria-hidden', 'false');
+                document.body.classList.add('modal-open');
+            });
+
+            editProjectModalCloseBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    editProjectModal.classList.remove('show');
+                    editProjectModal.classList.add('hidden');
+                    editProjectModal.setAttribute('aria-hidden', 'true');
+                    document.body.classList.remove('modal-open');
+                });
+            });
+
+            window.addEventListener('click', (event) => {
+                if (event.target === editProjectModal) {
+                    editProjectModal.classList.remove('show');
+                    editProjectModal.classList.add('hidden');
+                    editProjectModal.setAttribute('aria-hidden', 'true');
+                    document.body.classList.remove('modal-open');
+                }
+            });
+
+            const editProjectProgressInput = document.getElementById('edit-project-progress');
+            const editProjectProgressValueSpan = document.getElementById('edit-project-progress-value');
+            if (editProjectProgressInput && editProjectProgressValueSpan) {
+                editProjectProgressInput.addEventListener('input', (event) => {
+                    editProjectProgressValueSpan.textContent = `${event.target.value}%`;
+                });
+            }
+
+            const editProjectForm = document.getElementById('edit-project-form');
+            if (editProjectForm) {
+                // Re-initialize form validation for the edit form
+                const getFieldValidatorForEdit = (field) => {
+                    return (value) => {
+                        let isValid = true;
+                        const fieldId = field.id;
+                        const errorElement = document.getElementById(`${fieldId}-error`);
+
+                        // Required validation
+                        if (field.required && !validators.required(value)) {
+                            isValid = false;
+                            if (errorElement) errorElement.textContent = `${field.labels[0].textContent.replace('*', '').trim()} is required.`;
+                        } else if (field.dataset.minlength && !validators.minLength(value, parseInt(field.dataset.minlength))) {
+                            isValid = false;
+                            if (errorElement) errorElement.textContent = `${field.labels[0].textContent.replace('*', '').trim()} must be at least ${field.dataset.minlength} characters.`;
+                        }
+                        // Add more specific validations here if needed for edit form
+
+                        if (!isValid) {
+                            field.classList.add('input-error');
+                            field.classList.remove('input-success');
+                            if (errorElement) errorElement.style.display = 'block';
+                        } else {
+                            field.classList.remove('input-error');
+                            field.classList.add('input-success');
+                            if (errorElement) errorElement.style.display = 'none';
+                        }
+                        return isValid;
+                    };
+                };
+
+                const editFormFields = editProjectForm.querySelectorAll('input[required], select[required], textarea[required], input[data-minlength]');
+                editFormFields.forEach(field => {
+                    const validate = getFieldValidatorForEdit(field);
+                    field.addEventListener('input', () => validate(field.value));
+                    field.addEventListener('blur', () => validate(field.value));
+                });
+
+
+                editProjectForm.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+
+                    let formIsValid = true;
+                    editFormFields.forEach(field => {
+                        if (!getFieldValidatorForEdit(field)(field.value)) {
+                            formIsValid = false;
+                        }
+                    });
+
+                    if (!formIsValid) {
+                        alert('Please correct the errors in the form.');
+                        return;
+                    }
+
+                    const currentProjectId = document.getElementById('project-details-modal').dataset.currentProjectId;
+                    if (!currentProjectId) {
+                        alert('No project ID found for update.');
+                        return;
+                    }
+
+                    const updatedProjectData = {
+                        id: currentProjectId,
+                        name: document.getElementById('edit-project-name').value,
+                        client: document.getElementById('edit-project-client').value,
+                        description: document.getElementById('edit-project-description').value,
+                        full_description: document.getElementById('edit-project-full-description').value, // Added full description
+                        status: document.getElementById('edit-project-status').value,
+                        priority: document.getElementById('edit-project-priority').value, // Added priority
+                        start_date: document.getElementById('edit-project-start-date').value,
+                        end_date: document.getElementById('edit-project-end-date').value || null,
+                        budget: document.getElementById('edit-project-budget').value || 0,
+                        progress: document.getElementById('edit-project-progress').value,
+                        // Add tags if implemented
+                    };
+
+                    try {
+                        const response = await fetch(`http://localhost/pmt/api/projects.php`, {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(updatedProjectData)
+                        });
+                        const result = await response.json();
+
+                        if (result.message) {
+                            alert('Project changes saved successfully!');
+                            editProjectModal.classList.remove('show');
+                            editProjectModal.classList.add('hidden');
+                            editProjectModal.setAttribute('aria-hidden', 'true');
+                            document.body.classList.remove('modal-open');
+                            updateProjectProgress();
+                            showProjectDetailsModal(currentProjectId);
+                        } else {
+                            alert('Failed to save changes: ' + result.error);
+                        }
+                    } catch (error) {
+                        console.error('Error saving project changes:', error);
+                        alert('An error occurred while saving project changes.');
+                    }
+                });
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,1362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project Management Notifications</title>
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* Define CSS Variables for consistent colors and shadows */
+        :root {
+            --primary-blue: #4e73df;
+            --success-green: #1cc88a;
+            --warning-yellow: #f6c23e;
+            --danger-red: #e74a3b;
+            --info-light-blue: #36b9cc;
+            --gray-100: #f8f9fc;
+            --gray-200: #eaecf4;
+            --gray-300: #dddfeb;
+            --gray-600: #858796;
+            --gray-700: #6e707e;
+            --gray-800: #5a5c69;
+            --gray-900: #3a3b45;
+
+            /* Standardized shadows */
+            --shadow-sm: 0 .125rem .25rem rgba(0,0,0,.075);
+            --shadow-md: 0 .5rem 1rem rgba(0,0,0,.15);
+            --shadow-lg: 0 1rem 3rem rgba(0,0,0,.175);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif; /* Example modern font */
+        }
+
+        /* Notification Card Enhancements */
+        .notification-card {
+            background-color: #fff;
+            border-radius: 0.75rem; /* More rounded corners */
+            box-shadow: var(--shadow-sm); /* Softer shadow */
+            transition: all 0.3s ease;
+            border-left: 6px solid; /* Thicker border for emphasis */
+            cursor: pointer;
+            overflow: hidden; /* Ensures content stays within rounded corners */
+        }
+
+        .notification-card:hover {
+            transform: translateY(-5px); /* Lift effect on hover */
+            box-shadow: var(--shadow-md); /* Enhanced shadow on hover */
+        }
+
+        .notification-card.unread {
+            background-color: var(--gray-100); /* Light background for unread */
+            font-weight: 600; /* Slightly bolder for unread */
+        }
+
+        .notification-card.warning {
+            border-left-color: var(--warning-yellow);
+        }
+
+        .notification-card.success {
+            border-left-color: var(--success-green);
+        }
+
+        .notification-card.danger {
+            border-left-color: var(--danger-red);
+        }
+
+        .notification-card.info {
+            border-left-color: var(--info-light-blue);
+        }
+
+        .notification-card.primary {
+            border-left-color: var(--primary-blue);
+        }
+
+        .badge-type {
+            font-size: 0.75rem;
+            padding: 0.3em 0.6em; /* Adjust padding for badges */
+            border-radius: 0.3rem; /* Rounded badge corners */
+        }
+
+        .notification-actions .btn {
+            padding: 0.35rem 0.65rem; /* Slightly larger buttons */
+            opacity: 0;
+            visibility: hidden; /* Hide completely when not hovered */
+            transition: opacity 0.2s ease-in-out, visibility 0.2s ease-in-out;
+            margin-left: 0.5rem; /* Spacing between action buttons */
+        }
+
+        .notification-card:hover .notification-actions .btn {
+            opacity: 1;
+            visibility: visible; /* Show on hover */
+        }
+
+        .project-avatar {
+            width: 38px; /* Slightly larger avatar */
+            height: 38px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: white;
+            font-size: 0.9rem;
+            flex-shrink: 0; /* Prevent shrinking */
+        }
+
+        #notificationContainer {
+            max-height: 600px;
+            overflow-y: auto;
+            padding-right: 10px; /* Space for scrollbar */
+        }
+
+        .empty-state {
+            display: none;
+            text-align: center;
+            padding: 4rem 0; /* More vertical padding */
+            color: var(--gray-600);
+            background-color: #fff;
+            border-radius: 0.75rem;
+            box-shadow: var(--shadow-sm);
+            margin-top: 1.5rem;
+            border: 1px dashed var(--gray-300); /* Dashed border for empty state */
+        }
+        .empty-state .fas {
+            color: var(--gray-400); /* Lighter icon color */
+        }
+
+        .selection-checkbox {
+            margin-right: 1rem; /* More spacing */
+            transform: scale(1.2); /* Slightly larger checkbox */
+        }
+
+        .bulk-actions {
+            background-color: white;
+            padding: 12px 20px; /* More padding */
+            border-radius: 0.75rem;
+            box-shadow: var(--shadow-sm);
+            position: sticky;
+            top: 15px; /* Adjust sticky top if needed */
+            z-index: 10;
+            display: none;
+            /* Animation for appearance */
+            animation: slideInDown 0.3s ease-out forwards;
+        }
+
+        @keyframes slideInDown {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .notification-card.selected {
+            background-color: rgba(78, 115, 223, 0.1); /* Lighter selection color */
+            border-left-color: var(--primary-blue) !important; /* Emphasize selection */
+        }
+
+        .unread-dot {
+            width: 9px; /* Slightly larger dot */
+            height: 9px;
+            background-color: var(--danger-red); /* More attention-grabbing color for unread dot */
+            border-radius: 50%;
+            display: inline-block;
+            margin-left: 8px; /* More spacing from title */
+            animation: pulse 1.5s infinite; /* Subtle pulse animation */
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.1); opacity: 0.8; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        /* Sidebar styles */
+        .sidebar-collapsed .sidebar-text {
+            display: none;
+        }
+        .sidebar-collapsed .sidebar-icon {
+            margin-right: 0 !important;
+            margin-left: auto !important;
+            margin-right: auto !important;
+        }
+        .sidebar-collapsed .sidebar-logo {
+            display: none;
+        }
+        .sidebar-collapsed .sidebar-toggle-icon {
+            transform: rotate(180deg);
+        }
+        .sidebar-collapsed {
+            width: 5rem; /* Equivalent to w-20 */
+        }
+        .sidebar-expanded {
+            width: 16rem; /* Equivalent to w-64 */
+        }
+        .rotate-180 {
+            transform: rotate(180deg);
+            transition: transform 0.3s ease;
+        }
+
+        /* Filter dropdown buttons */
+        .dropdown-toggle {
+            display: flex;
+            align-items: center;
+        }
+        .dropdown-toggle .fas {
+            margin-right: 0.5rem;
+        }
+
+        /* Toast notifications */
+        .toast-container {
+            position: fixed;
+            bottom: 1.5rem;
+            right: 1.5rem;
+            z-index: 1080; /* Higher than modal backdrops */
+        }
+        .toast {
+            border-radius: 0.5rem;
+            box-shadow: var(--shadow-md);
+            border: none;
+        }
+        .toast.text-bg-success { background-color: var(--success-green) !important; }
+        .toast.text-bg-danger { background-color: var(--danger-red) !important; }
+        .toast.text-bg-info { background-color: var(--info-light-blue) !important; }
+
+        /* Responsive adjustments */
+        @media (max-width: 768px) {
+            .bulk-actions {
+                flex-wrap: wrap;
+                justify-content: center;
+            }
+            .bulk-actions .btn {
+                margin-bottom: 0.5rem;
+            }
+            .dropdown {
+                width: 100%; /* Full width for filter dropdowns on small screens */
+                margin-bottom: 0.5rem;
+            }
+            .dropdown .btn {
+                width: 100%;
+                justify-content: center;
+            }
+            .notification-card .d-flex.flex-grow-1 {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            .notification-card .notification-actions {
+                width: 100%;
+                display: flex;
+                justify-content: flex-end;
+                margin-top: 0.5rem;
+            }
+            .notification-card .flex-shrink-0 {
+                margin-bottom: 0.5rem;
+                margin-right: 0 !important;
+            }
+            #searchInput {
+                width: 100%;
+            }
+            header .flex.items-center.space-x-4 {
+                flex-wrap: wrap;
+                justify-content: center;
+            }
+            #currentDateTime {
+                display: none; 
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <div id="root">
+        <div class="flex h-screen bg-gray-50">
+            <aside id="sidebar" class="bg-white border-r border-gray-200 transition-all duration-300 flex flex-col sidebar-expanded" aria-label="Main Sidebar Navigation">
+                <div class="p-4 border-b border-gray-200">
+                    <div class="flex items-center justify-between">
+                        <h1 class="text-xl font-bold text-gray-900 sidebar-logo">ProjectHub</h1>
+                        <button id="sidebar-toggle" class="p-1 rounded-lg hover:bg-gray-100 transition-colors" aria-label="Toggle sidebar">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-left w-5 h-5 text-gray-600 sidebar-toggle-icon">
+                                <path d="m15 18-6-6 6-6"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                <nav class="flex-1 p-4 space-y-1">
+                    <a class="flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors text-gray-700 hover:bg-gray-100" href="admin_dashboard.html">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-layout-dashboard w-5 h-5 mr-3 sidebar-icon">
+                            <rect width="7" height="9" x="3" y="3" rx="1"></rect>
+                            <rect width="7" height="5" x="14" y="3" rx="1"></rect>
+                            <rect width="7" height="9" x="14" y="12" rx="1"></rect>
+                            <rect width="7" height="5" x="3" y="16" rx="1"></rect>
+                        </svg>
+                        <span class="sidebar-text">Dashboard</span>
+                    </a>
+                    <a class="flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors text-gray-700 hover:bg-gray-100" href="admin_projects.html">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-folder-open w-5 h-5 mr-3 sidebar-icon">
+                            <path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"></path>
+                        </svg>
+                        <span class="sidebar-text">Projects</span>
+                    </a>
+                    <a class="flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors text-gray-700 hover:bg-gray-100" href="admin_employee.html">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-users w-5 h-5 mr-3 sidebar-icon">
+                            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="9" cy="7" r="4"></circle>
+                            <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+                            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                        </svg>
+                        <span class="sidebar-text">Employees</span>
+                    </a>
+                    <a class="flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors text-gray-700 hover:bg-gray-100" href="admin_calendar.html">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-calendar w-5 h-5 mr-3 sidebar-icon">
+                            <path d="M8 2v4"></path>
+                            <path d="M16 2v4"></path>
+                            <rect width="18" height="18" x="3" y="4" rx="2"></rect>
+                            <path d="M3 10h18"></path>
+                        </svg>
+                        <span class="sidebar-text">Calendar</span>
+                    </a>
+                    <a class="flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors text-gray-700 hover:bg-gray-100" href="admin_reports.html">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-bar-chart3 w-5 h-5 mr-3 sidebar-icon">
+                            <path d="M3 3v18h18"></path>
+                            <path d="M18 17V9"></path>
+                            <path d="M13 17V5"></path>
+                            <path d="M8 17v-3"></path>
+                        </svg>
+                        <span class="sidebar-text">Reports</span>
+                    </a>
+                    <a class="flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors text-gray-700 hover:bg-gray-100" href="admin_files.html">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-text w-5 h-5 mr-3 sidebar-icon">
+                            <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path>
+                            <path d="M14 2v4a2 2 0 0 0 2 2h4"></path>
+                            <path d="M10 9H8"></path>
+                            <path d="M16 13H8"></path>
+                            <path d="M16 17H8"></path>
+                        </svg>
+                        <span class="sidebar-text">Files</span>
+                    </a>
+                </nav>
+            </aside>
+
+            <div class="flex-1 flex flex-col overflow-hidden">
+                <header class="bg-white border-b border-gray-200 px-6 py-3 sticky top-0 z-20 shadow-sm">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center space-x-4">
+                            <div class="relative">
+                                <input id="searchInput" type="text" class="form-control w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-400 transition-colors" placeholder="Search notifications..." aria-label="Search notifications">
+                            </div>
+                        </div>
+                        <div class="flex items-center space-x-4">
+                            <div class="text-sm text-gray-600" id="currentDateTime" aria-live="polite" aria-atomic="true"></div>
+                            <div class="relative">
+                                <button id="notification-bell" class="p-2 rounded-full hover:bg-gray-100 relative" aria-label="Notifications">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-bell w-6 h-6 text-gray-700">
+                                        <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path>
+                                        <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path>
+                                    </svg>
+                                    <span id="notification-count" class="absolute top-1 right-1 bg-red-500 text-white text-xs font-bold px-1.5 py-0.5 rounded-full" aria-live="polite" aria-atomic="true"></span>
+                                </button>
+                            </div>
+                            <div class="relative">
+                                <button id="profile-menu-toggle" class="flex items-center space-x-2 p-2 rounded-full hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer" aria-haspopup="true" aria-expanded="false" aria-label="User profile menu">
+                                    <img src="https://api.dicebear.com/7.x/initials/svg?seed=JD" alt="Profile" class="w-8 h-8 rounded-full">
+                                    <span class="font-medium text-gray-800 hidden md:block">John Doe</span>
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down text-gray-500">
+                                        <path d="m6 9 6 6 6-6"></path>
+                                    </svg>
+                                </button>
+
+                                <div id="profile-dropdown-menu" class="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 z-20 hidden" role="menu" aria-orientation="vertical" aria-labelledby="profile-menu-toggle">
+                                    <a href="#" class="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" role="menuitem">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-user mr-2">
+                                            <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path>
+                                            <circle cx="12" cy="7" r="4"></circle>
+                                        </svg>
+                                        My Profile
+                                    </a>
+                                    <a href="settings.html" class="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" role="menuitem">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-settings mr-2">
+                                            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path>
+                                            <circle cx="12" cy="12" r="3"></circle>
+                                        </svg>
+                                        Settings
+                                    </a>
+                                    <a href="login.html" id="logout-button" class="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" role="menuitem">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-log-out mr-2">
+                                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                                            <polyline points="16 17 21 12 16 7"></polyline>
+                                            <line x1="21" x2="9" y1="12" y2="12"></line>
+                                        </svg>
+                                        Logout
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </header>
+
+                <div class="flex-1 overflow-y-auto p-6">
+                    <div class="space-y-6">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center space-x-4">
+                                <div class="form-check">
+                                    <input class="form-check-input selection-checkbox" type="checkbox" id="selectAll">
+                                </div>
+                                <div>
+                                    <h1 class="text-2xl font-bold text-gray-900">Project Notifications</h1>
+                                    <p class="text-gray-600">Stay updated with your project activities</p>
+                                </div>
+                            </div>
+                            <div class="flex space-x-3">
+                                <button id="refreshBtn" class="inline-flex items-center justify-center rounded-lg font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 focus:ring-blue-500 px-4 py-2 text-sm">
+                                    <i class="fas fa-sync-alt mr-2"></i>
+                                    Refresh
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="bulkActions" class="bulk-actions mb-3">
+                            <div class="d-flex align-items-center">
+                                <span id="selectedCount" class="me-3">0 selected</span>
+                                <button id="markSelectedRead" class="btn btn-sm btn-outline-primary me-2">
+                                    <i class="fas fa-envelope-open me-1"></i> Mark as read
+                                </button>
+                                <button id="markSelectedUnread" class="btn btn-sm btn-outline-primary me-2">
+                                    <i class="fas fa-envelope me-1"></i> Mark as unread
+                                </button>
+                                <button id="deleteSelected" class="btn btn-sm btn-outline-danger">
+                                    <i class="fas fa-trash me-1"></i> Delete
+                                </button>
+                                <button id="cancelSelection" class="btn btn-sm btn-outline-secondary ms-auto">
+                                    Cancel
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                                <div class="flex items-center space-x-3">
+                                    <div class="p-2 bg-blue-100 rounded-lg">
+                                        <i class="fas fa-bell text-blue-600"></i>
+                                    </div>
+                                    <div>
+                                        <p class="text-sm text-gray-600">Total</p>
+                                        <p id="totalCount" class="text-xl font-bold text-gray-900">0</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                                <div class="flex items-center space-x-3">
+                                    <div class="p-2 bg-red-100 rounded-lg">
+                                        <i class="fas fa-exclamation-circle text-red-600"></i>
+                                    </div>
+                                    <div>
+                                        <p class="text-sm text-gray-600">Unread</p>
+                                        <p id="unreadCount" class="text-xl font-bold text-gray-900">0</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                                <div class="flex items-center space-x-3">
+                                    <div class="p-2 bg-yellow-100 rounded-lg">
+                                        <i class="fas fa-exclamation-triangle text-yellow-600"></i>
+                                    </div>
+                                    <div>
+                                        <p class="text-sm text-gray-600">Urgent</p>
+                                        <p id="urgentCount" class="text-xl font-bold text-gray-900">0</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                                <div class="flex items-center space-x-3">
+                                    <div class="p-2 bg-green-100 rounded-lg">
+                                        <i class="fas fa-check-circle text-green-600"></i>
+                                    </div>
+                                    <div>
+                                        <p class="text-sm text-gray-600">Completed</p>
+                                        <p id="completedCount" class="text-xl font-bold text-gray-900">0</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+                            <div class="flex flex-col sm:flex-row gap-4">
+                                <div class="flex items-center space-x-2">
+                                    <div class="dropdown">
+                                        <button class="btn btn-outline-secondary dropdown-toggle" type="button" id="typeFilter" data-bs-toggle="dropdown" aria-expanded="false">
+                                            <i class="fas fa-filter mr-2"></i> Type
+                                        </button>
+                                        <ul class="dropdown-menu filter-dropdown" aria-labelledby="typeFilter">
+                                            <li><a class="dropdown-item filter-option active" href="#" data-filter="type" data-value="all">All Types</a></li>
+                                            <li><hr class="dropdown-divider"></li>
+                                            <li><a class="dropdown-item filter-option" href="#" data-filter="type" data-value="task">Tasks</a></li>
+                                            <li><a class="dropdown-item filter-option" href="#" data-filter="type" data-value="deadline">Deadlines</a></li>
+                                            <li><a class="dropdown-item filter-option" href="#" data-filter="type" data-value="update">Updates</a></li>
+                                            <li><a class="dropdown-item filter-option" href="#" data-filter="type" data-value="issue">Issues</a></li>
+                                        </ul>
+                                    </div>
+                                    <div class="dropdown">
+                                        <button class="btn btn-outline-secondary dropdown-toggle" type="button" id="statusFilter" data-bs-toggle="dropdown" aria-expanded="false">
+                                            <i class="fas fa-tag mr-2"></i> Status
+                                        </button>
+                                        <ul class="dropdown-menu filter-dropdown" aria-labelledby="statusFilter">
+                                            <li><a class="dropdown-item filter-option active" href="#" data-filter="status" data-value="all">All Statuses</a></li>
+                                            <li><hr class="dropdown-divider"></li>
+                                            <li><a class="dropdown-item filter-option" href="#" data-filter="status" data-value="unread">Unread</a></li>
+                                            <li><a class="dropdown-item filter-option" href="#" data-filter="status" data-value="read">Read</a></li>
+                                        </ul>
+                                    </div>
+                                    <div class="dropdown">
+                                        <button class="btn btn-outline-secondary dropdown-toggle" type="button" id="priorityFilter" data-bs-toggle="dropdown" aria-expanded="false">
+                                            <i class="fas fa-flag mr-2"></i> Priority
+                                        </button>
+                                        <ul class="dropdown-menu filter-dropdown" aria-labelledby="priorityFilter">
+                                            <li><a class="dropdown-item filter-option active" href="#" data-filter="priority" data-value="all">All Priorities</a></li>
+                                            <li><hr class="dropdown-divider"></li>
+                                            <li><a class="dropdown-item filter-option" href="#" data-filter="priority" data-value="high">High</a></li>
+                                            <li><a class="dropdown-item filter-option" href="#" data-filter="priority" data-value="medium">Medium</a></li>
+                                            <li><a class="dropdown-item filter-option" href="#" data-filter="priority" data-value="low">Low</a></li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="notificationContainer">
+                            <div id="emptyState" class="empty-state">
+                                <i class="fas fa-bell-slash text-muted fa-5x mb-3"></i> <h3 class="h4">No notifications found</h3>
+                                <p class="text-muted">Your notifications will appear here. Try adjusting filters.</p>
+                            </div>
+                            </div>
+
+                        <div class="text-center mt-4">
+                            <button id="loadMore" class="btn btn-outline-primary">
+                                Load More Notifications
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast-container">
+        </div>
+
+    <template id="notificationTemplate">
+        <div class="notification-card mb-3 {type} {status}" data-id="{id}" data-project="{projectId}" data-type="{notificationType}" data-priority="{priority}">
+            <div class="card">
+                <div class="card-body">
+                    <div class="d-flex">
+                        <div class="form-check selection-checkbox me-3">
+                            <input class="form-check-input notification-checkbox" type="checkbox" data-id="{id}">
+                        </div>
+                        <div class="d-flex flex-grow-1">
+                            <div class="flex-shrink-0 me-3">
+                                <div class="project-avatar" style="background-color: #4e73df;">
+                                    {projectInitials}
+                                </div>
+                            </div>
+                            <div class="flex-grow-1">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <div>
+                                        <h5 class="mb-0">
+                                            {title}
+                                            {unreadDot}
+                                        </h5>
+                                    </div>
+                                    <div class="notification-actions">
+                                        <button class="btn btn-sm {readButtonClass} toggle-read-btn" data-id="{id}" title="{readButtonTitle}">
+                                            <i class="{readButtonIcon}"></i>
+                                        </button>
+                                        <button class="btn btn-sm btn-outline-danger delete-notification" data-id="{id}" title="Delete">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <p class="text-muted mb-2">{message}</p>
+                                <div>
+                                    <span class="badge {typeBadge} me-2">{typeLabel}</span>
+                                    <small class="text-muted me-2">{timestamp}</small>
+                                    {priorityBadge}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Debounce utility function
+        function debounce(func, delay) {
+            let timeout;
+            return function(...args) {
+                const context = this;
+                clearTimeout(timeout);
+                timeout = setTimeout(() => func.apply(context, args), delay);
+            };
+        }
+
+        // Global state object
+        const state = {
+            elements: {
+                currentDateTime: null,
+            },
+            timers: {
+                clock: null,
+            }
+        };
+
+        class NotificationManager {
+            constructor() {
+                this.notifications = []; 
+                this.filters = {
+                    type: 'all',
+                    status: 'all',
+                    priority: 'all',
+                    search: ''
+                };
+                this.loadCount = 15;
+                this.currentlyDisplayed = 0;
+                this.selectedNotifications = new Set();
+
+                this.init();
+            }
+
+            // Consolidated init method
+            async init() {
+                this.setupEventListeners();
+                // Attempt to fetch notifications from the backend first
+                await this.fetchNotifications(); 
+                // If no notifications are fetched (e.g., backend not set up or empty), add sample data
+                if (this.notifications.length === 0) {
+                    this.addSampleData();
+                }
+                this.renderNotifications();
+                this.updateCounters();
+            }
+            
+            setupEventListeners() {
+                // Filter controls
+                document.querySelectorAll('.filter-option').forEach(option => {
+                    option.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        const filterType = e.target.dataset.filter;
+                        const filterValue = e.target.dataset.value;
+                        
+                        // Update active state
+                        document.querySelectorAll(`.filter-option[data-filter="${filterType}"]`).forEach(item => {
+                            item.classList.remove('active');
+                        });
+                        e.target.classList.add('active');
+                        
+                        // Update filter button text
+                        const filterButton = document.getElementById(`${filterType}Filter`);
+                        if (filterButton) {
+                            const iconHtml = filterButton.querySelector('.fas').outerHTML;
+                            filterButton.innerHTML = `${iconHtml} ${e.target.textContent}`;
+                        }
+
+                        // Update filter
+                        this.filters[filterType] = filterValue;
+                        this.currentlyDisplayed = 0;
+                        this.renderNotifications();
+                    });
+                });
+                
+                // Search input (debounced)
+                document.getElementById('searchInput').addEventListener('input', debounce((e) => {
+                    this.filters.search = e.target.value.toLowerCase();
+                    this.currentlyDisplayed = 0;
+                    this.renderNotifications();
+                }, 300)); // Debounce by 300ms
+                
+                // Refresh button
+                document.getElementById('refreshBtn').addEventListener('click', async () => {
+                    await this.refreshNotifications();
+                    this.showToast('info', 'Notifications refreshed!', 'Refresh');
+                });
+
+                // Select all checkbox
+                document.getElementById('selectAll').addEventListener('change', (e) => {
+                    this.toggleSelectAll(e.target.checked);
+                });
+                
+                // Bulk action buttons
+                document.getElementById('markSelectedRead').addEventListener('click', () => {
+                    this.markSelectedAsRead();
+                });
+                
+                document.getElementById('markSelectedUnread').addEventListener('click', () => {
+                    this.markSelectedAsUnread();
+                });
+                
+                document.getElementById('deleteSelected').addEventListener('click', () => {
+                    this.deleteSelected();
+                });
+                
+                document.getElementById('cancelSelection').addEventListener('click', () => {
+                    this.cancelSelection();
+                });
+                
+                // Load more button
+                document.getElementById('loadMore').addEventListener('click', () => {
+                    this.loadMoreNotifications();
+                });
+            }
+
+            async fetchNotifications() {
+                try {
+                    const response = await fetch('api/get_notifications.php');
+                    if (!response.ok) {
+                        const errorText = await response.text();
+                        console.error(`HTTP error! status: ${response.status}, response: ${errorText}`);
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    const text = await response.text();
+                    try {
+                        const data = JSON.parse(text);
+                        this.notifications = data; // Update local notifications array
+                    } catch (jsonError) {
+                        console.error('Error parsing notifications JSON:', jsonError);
+                        console.error('Response text:', text);
+                        this.showToast('danger', 'Failed to parse notifications data.', 'Error');
+                        return;
+                    }
+                } catch (error) {
+                    console.error("Error fetching notifications:", error);
+                    this.showToast('danger', 'Failed to load notifications from server.', 'Error');
+                    // Do not clear existing notifications if fetch fails, keep current state
+                }
+            }
+            
+            getFilteredNotifications() {
+                return this.notifications.filter(notification => {
+                    // Type filter
+                    if (this.filters.type !== 'all' && notification.type !== this.filters.type) {
+                        return false;
+                    }
+                    
+                    // Status filter
+                    if (this.filters.status !== 'all') {
+                        if (this.filters.status === 'unread' && notification.read) {
+                            return false;
+                        }
+                        if (this.filters.status === 'read' && !notification.read) {
+                            return false;
+                        }
+                    }
+                    
+                    // Priority filter
+                    if (this.filters.priority !== 'all' && notification.priority !== this.filters.priority) {
+                        return false;
+                    }
+                    
+                    // Search filter
+                    if (this.filters.search) {
+                        const searchText = `${notification.title} ${notification.message} ${notification.projectName}`.toLowerCase();
+                        if (!searchText.includes(this.filters.search)) {
+                            return false;
+                        }
+                    }
+                    
+                    return true;
+                }).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)); // Sort by newest first
+            }
+            
+            renderNotifications() {
+                const container = document.getElementById('notificationContainer');
+                const emptyState = document.getElementById('emptyState');
+                const filteredNotifications = this.getFilteredNotifications();
+                
+                // Clear existing notifications (except empty state)
+                container.querySelectorAll('.notification-card').forEach(el => el.remove());
+                
+                if (filteredNotifications.length === 0) {
+                    emptyState.style.display = 'block';
+                    document.getElementById('loadMore').style.display = 'none'; // Hide load more if no notifications
+                    return;
+                }
+                
+                emptyState.style.display = 'none';
+                
+                // Determine how many to show
+                const notificationsToShow = filteredNotifications.slice(0, this.currentlyDisplayed + this.loadCount);
+                
+                notificationsToShow.forEach(notification => {
+                    const template = document.getElementById('notificationTemplate').innerHTML;
+                    const isRead = notification.read;
+                    const html = template
+                        .replace(/{id}/g, notification.id)
+                        .replace(/{title}/g, notification.title)
+                        .replace(/{message}/g, notification.message)
+                        .replace(/{timestamp}/g, this.formatTimestamp(notification.timestamp))
+                        .replace(/{projectId}/g, notification.projectId)
+                        .replace(/{projectColor}/g, notification.projectColor || '#4e73df')
+                        .replace(/{projectInitials}/g, notification.projectName ? notification.projectName.substring(0, 2).toUpperCase() : 'PJ')
+                        .replace(/{notificationType}/g, notification.type)
+                        .replace(/{priority}/g, notification.priority)
+                        .replace(/{type}/g, notification.severity || 'info')
+                        .replace(/{status}/g, isRead ? 'read' : 'unread')
+                        .replace(/{typeLabel}/g, this.getTypeLabel(notification.type))
+                        .replace(/{typeBadge}/g, `bg-${notification.severity || 'info'}`)
+                        .replace(/{unreadDot}/g, isRead ? '' : '<span class="unread-dot"></span>')
+                        .replace(/{priorityBadge}/g, notification.priority === 'high' ? '<span class="badge text-bg-danger ms-2">High Priority</span>' :
+                            notification.priority === 'medium' ? '<span class="badge text-bg-warning ms-2">Medium Priority</span>' : '');
+                    
+                    const div = document.createElement('div');
+                    div.innerHTML = html;
+                    container.appendChild(div.firstElementChild);
+                    
+                    // Set checkbox state if selected
+                    const checkbox = div.querySelector('.notification-checkbox');
+                    if (checkbox && this.selectedNotifications.has(notification.id)) {
+                        checkbox.checked = true;
+                        div.querySelector('.notification-card').classList.add('selected');
+                    }
+                });
+                
+                // Update currently displayed count
+                this.currentlyDisplayed = notificationsToShow.length;
+                
+                // Show/hide load more button
+                document.getElementById('loadMore').style.display = 
+                    this.currentlyDisplayed < filteredNotifications.length ? 'block' : 'none';
+                
+                // Add event listeners to new buttons
+                this.addNotificationEventListeners();
+            }
+            
+            addNotificationEventListeners() {
+                // Toggle read/unread buttons
+                document.querySelectorAll('.toggle-read-btn').forEach(button => {
+                    button.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        const id = button.dataset.id;
+                        this.toggleReadStatus(id);
+                    });
+                });
+                
+                // Delete buttons
+                document.querySelectorAll('.delete-notification').forEach(button => {
+                    button.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        const id = button.dataset.id;
+                        this.deleteNotification(id);
+                    });
+                });
+                
+                // Notification click (toggle read status if not clicking action buttons/checkbox)
+                document.querySelectorAll('.notification-card').forEach(card => {
+                    card.addEventListener('click', (e) => {
+                        // Only toggle if clicking on the card itself, not buttons or checkboxes
+                        if (!e.target.closest('.notification-actions') && !e.target.closest('.selection-checkbox')) {
+                            const id = card.dataset.id;
+                            this.toggleReadStatus(id);
+                        }
+                    });
+                });
+                
+                // Checkbox selection
+                document.querySelectorAll('.notification-checkbox').forEach(checkbox => {
+                    checkbox.addEventListener('change', (e) => {
+                        const id = checkbox.dataset.id;
+                        if (checkbox.checked) {
+                            this.selectedNotifications.add(id);
+                            document.querySelector(`.notification-card[data-id="${id}"]`).classList.add('selected');
+                        } else {
+                            this.selectedNotifications.delete(id);
+                            document.querySelector(`.notification-card[data-id="${id}"]`).classList.remove('selected');
+                            document.getElementById('selectAll').checked = false; // Uncheck select all if any deselected
+                        }
+                        this.updateBulkActions();
+                    });
+                });
+            }
+            
+            async toggleReadStatus(id) {
+                const notification = this.notifications.find(n => n.id === id);
+                if (notification) {
+                    const newReadStatus = !notification.read;
+                    try {
+                        const response = await fetch('update_notification_status.php', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({ id: id, read_status: newReadStatus })
+                        });
+                        const result = await response.json();
+                        if (result.success) {
+                            notification.read = newReadStatus; // Update local state only on success
+                            this.updateCounters();
+                            this.renderNotifications(); // Re-render to update UI completely
+                            this.showToast('info', `Notification marked as ${notification.read ? 'read' : 'unread'}.`);
+                        } else {
+                            this.showToast('danger', `Failed to update status: ${result.message}`, 'Error');
+                        }
+                    } catch (error) {
+                        console.error("Error toggling read status:", error);
+                        this.showToast('danger', 'Network error while updating status.', 'Error');
+                    }
+                }
+            }
+            
+            async markSelectedAsRead() {
+                if (this.selectedNotifications.size === 0) return;
+                let successCount = 0;
+                const promises = [];
+
+                for (const id of this.selectedNotifications) {
+                    const notification = this.notifications.find(n => n.id === id);
+                    if (notification && !notification.read) {
+                        promises.push(
+                            fetch('update_notification_status.php', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ id: id, read_status: true })
+                            }).then(res => res.json())
+                            .then(result => {
+                                if (result.success) {
+                                    notification.read = true;
+                                    successCount++;
+                                } else {
+                                    console.error(`Failed to mark ${id} as read: ${result.message}`);
+                                }
+                            }).catch(error => {
+                                console.error(`Network error marking ${id} as read:`, error);
+                            })
+                        );
+                    }
+                }
+                await Promise.all(promises); // Wait for all updates to complete
+                this.updateCounters();
+                this.renderNotifications();
+                this.cancelSelection();
+                this.showToast('success', `${successCount} notification(s) marked as read.`, 'Bulk Action');
+            }
+                
+            updateBulkActions() {
+                const selectedCount = this.selectedNotifications.size;
+                const bulkActions = document.getElementById('bulkActions');
+                const selectedCountElement = document.getElementById('selectedCount');
+                
+                if (selectedCount > 0) {
+                    bulkActions.style.display = 'block';
+                    selectedCountElement.textContent = `${selectedCount} selected`;
+                } else {
+                    bulkActions.style.display = 'none';
+                    document.getElementById('selectAll').checked = false; // Ensure select all is unchecked
+                }
+            }
+            
+            async markSelectedAsUnread() {
+                if (this.selectedNotifications.size === 0) return;
+                let successCount = 0;
+                const promises = [];
+
+                for (const id of this.selectedNotifications) {
+                    const notification = this.notifications.find(n => n.id === id);
+                    if (notification && notification.read) {
+                        promises.push(
+                            fetch('update_notification_status.php', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ id: id, read_status: false })
+                            }).then(res => res.json())
+                            .then(result => {
+                                if (result.success) {
+                                    notification.read = false;
+                                    successCount++;
+                                } else {
+                                    console.error(`Failed to mark ${id} as unread: ${result.message}`);
+                                }
+                            }).catch(error => {
+                                console.error(`Network error marking ${id} as unread:`, error);
+                            })
+                        );
+                    }
+                }
+
+                await Promise.all(promises);
+                this.updateCounters();
+                this.renderNotifications();
+                this.cancelSelection();
+                this.showToast('success', `${successCount} notification(s) marked as unread.`, 'Bulk Action');
+            }
+            
+            async deleteSelected() {
+                if (this.selectedNotifications.size === 0) return;
+                const confirmed = window.confirm(`Are you sure you want to delete ${this.selectedNotifications.size} selected notifications?`);
+                if (!confirmed) return;
+
+                let deletedCount = 0;
+                const promises = [];
+                const idsToDelete = Array.from(this.selectedNotifications); // Create a copy
+
+                for (const id of idsToDelete) {
+                    promises.push(
+                        fetch('delete_notification.php', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ id: id })
+                        }).then(res => res.json())
+                        .then(result => {
+                            if (result.success) {
+                                // Remove from local array only if backend deletion was successful
+                                this.notifications = this.notifications.filter(n => n.id !== id);
+                                deletedCount++;
+                            } else {
+                                console.error(`Failed to delete ${id}: ${result.message}`);
+                            }
+                        }).catch(error => {
+                            console.error(`Network error deleting ${id}:`, error);
+                        })
+                    );
+                }
+
+                await Promise.all(promises);
+                this.updateCounters();
+                this.renderNotifications();
+                this.cancelSelection();
+                this.showToast('danger', `${deletedCount} notification(s) deleted.`, 'Bulk Action');
+            }
+            
+            async deleteNotification(id) {
+                const confirmed = window.confirm('Are you sure you want to delete this notification?');
+                if (!confirmed) return;
+
+                try {
+                    const response = await fetch('delete_notification.php', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ id: id })
+                    });
+                    const result = await response.json();
+                    if (result.success) {
+                        this.notifications = this.notifications.filter(n => n.id !== id); // Update local state
+                        this.updateCounters();
+                        this.renderNotifications();
+                        this.selectedNotifications.delete(id);
+                        this.updateBulkActions();
+                        this.showToast('danger', 'Notification deleted.');
+                    } else {
+                        this.showToast('danger', `Failed to delete: ${result.message}`, 'Error');
+                    }
+                } catch (error) {
+                    console.error("Error deleting notification:", error);
+                    this.showToast('danger', 'Network error while deleting notification.', 'Error');
+                }
+            }
+
+            async cancelSelection() {
+                this.selectedNotifications.clear();
+                document.getElementById('selectAll').checked = false;
+                document.querySelectorAll('.notification-checkbox').forEach(checkbox => {
+                    checkbox.checked = false;
+                });
+                document.querySelectorAll('.notification-card').forEach(card => {
+                    card.classList.remove('selected');
+                });
+                this.updateBulkActions();
+                // Re-fetch to ensure local state is perfectly in sync after bulk operations
+                await this.fetchNotifications();
+                this.renderNotifications();
+            }
+
+            async loadMoreNotifications() {
+                this.currentlyDisplayed += this.loadCount;
+                // No need to fetch again, just re-render with more items from the already fetched list
+                this.renderNotifications();
+                this.showToast('info', 'More notifications loaded.', 'Load More');
+            }
+
+            async refreshNotifications() {
+                this.currentlyDisplayed = 0;
+                await this.fetchNotifications(); // Fetch fresh data from the backend
+                this.renderNotifications();
+            }
+            
+            updateCounters() {
+                const total = this.notifications.length;
+                const unread = this.notifications.filter(n => !n.read).length;
+                const urgent = this.notifications.filter(n => n.priority === 'high').length;
+                const completed = this.notifications.filter(n => n.type === 'task' && n.severity === 'success').length;
+                
+                document.getElementById('totalCount').textContent = total;
+                document.getElementById('unreadCount').textContent = unread;
+                document.getElementById('urgentCount').textContent = urgent;
+                document.getElementById('completedCount').textContent = completed;
+
+                const notificationBellCount = document.getElementById('notification-count');
+                if (notificationBellCount) {
+                    notificationBellCount.textContent = unread > 0 ? unread : '';
+                    notificationBellCount.style.display = unread > 0 ? 'block' : 'none';
+                }
+            }
+            
+            saveNotifications() {
+                localStorage.setItem('projectNotifications', JSON.stringify(this.notifications));
+            }
+            
+            formatTimestamp(timestamp) {
+                const date = new Date(timestamp);
+                const now = new Date();
+                const diffMs = now - date;
+                const diffSec = Math.round(diffMs / 1000);
+                const diffMin = Math.round(diffSec / 60);
+                const diffHr = Math.round(diffMin / 60);
+                const diffDay = Math.round(diffHr / 24);
+
+                if (diffSec < 60) return `${diffSec} seconds ago`;
+                if (diffMin < 60) return `${diffMin} minutes ago`;
+                if (diffHr < 24) return `${diffHr} hours ago`;
+                if (diffDay < 7) return `${diffDay} days ago`;
+
+                const options = { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' };
+                return date.toLocaleDateString('en-US', options);
+            }
+            
+            getTypeLabel(type) {
+                const labels = {
+                    task: 'Task',
+                    deadline: 'Deadline',
+                    update: 'Update',
+                    issue: 'Issue'
+                };
+                return labels[type] || 'Notification';
+            }
+
+            // Function to show Bootstrap Toast messages
+            showToast(type, message, title = 'Notification') {
+                const toastContainer = document.querySelector('.toast-container');
+                if (!toastContainer) return;
+
+                const toastId = `toast-${Date.now()}`;
+                const toastHtml = `
+                    <div id="${toastId}" class="toast align-items-center text-white bg-${type} border-0" role="alert" aria-live="assertive" aria-atomic="true">
+                        <div class="d-flex">
+                            <div class="toast-body">
+                                <strong>${title}:</strong> ${message}
+                            </div>
+                            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+                        </div>
+                    </div>
+                `;
+
+                toastContainer.insertAdjacentHTML('beforeend', toastHtml);
+                const toastEl = document.getElementById(toastId);
+                const toast = new bootstrap.Toast(toastEl, { delay: 3000 }); 
+                toast.show();
+
+                toastEl.addEventListener('hidden.bs.toast', () => {
+                    toastEl.remove();
+                });
+            }
+            
+            addSampleData() {
+                const projects = [
+                    { id: '1', name: 'Website Redesign', color: '#4e73df' },
+                    { id: '2', name: 'Mobile App', color: '#1cc88a' },
+                    { id: '3', name: 'API Development', color: '#f6c23e' },
+                    { id: '4', name: 'Database Migration', color: '#e74a3b' },
+                    { id: '5', name: 'Marketing Campaign', color: '#36b9cc' }
+                ];
+                
+                const sampleNotifications = [
+                    {
+                        id: 'notif1',
+                        type: 'deadline',
+                        severity: 'warning',
+                        priority: 'high',
+                        title: 'Website Redesign: Deadline Approaching',
+                        message: 'Phase 2 completion deadline is in 3 days. Please review progress.',
+                        projectId: '1',
+                        projectName: 'Website Redesign',
+                        projectColor: '#4e73df',
+                        timestamp: new Date(Date.now() - 3600000).toISOString(), // 1 hour ago
+                        read: false
+                    },
+                    {
+                        id: 'notif2',
+                        type: 'task',
+                        severity: 'info',
+                        priority: 'medium',
+                        title: 'Mobile App: New Feature Assigned',
+                        message: 'Implement user profile editing. Due end of week.',
+                        projectId: '2',
+                        projectName: 'Mobile App',
+                        projectColor: '#1cc88a',
+                        timestamp: new Date(Date.now() - 86400000).toISOString(), // 1 day ago
+                        read: false
+                    },
+                    {
+                        id: 'notif3',
+                        type: 'issue',
+                        severity: 'danger',
+                        priority: 'high',
+                        title: 'API Development: Critical Security Vulnerability',
+                        message: 'Urgent: Fix SQL injection vulnerability in user authentication endpoint.',
+                        projectId: '3',
+                        projectName: 'API Development',
+                        projectColor: '#f6c23e',
+                        timestamp: new Date(Date.now() - 172800000).toISOString(), // 2 days ago
+                        read: false
+                    },
+                    {
+                        id: 'notif4',
+                        type: 'update',
+                        severity: 'success',
+                        priority: 'low',
+                        title: 'Website Redesign: Sprint 3 Completed',
+                        message: 'All tasks for Sprint 3 have been completed and deployed.',
+                        projectId: '1',
+                        projectName: 'Website Redesign',
+                        projectColor: '#4e73df',
+                        timestamp: new Date(Date.now() - 259200000).toISOString(), // 3 days ago
+                        read: true
+                    },
+                    {
+                        id: 'notif5',
+                        type: 'task',
+                        severity: 'warning',
+                        priority: 'medium',
+                        title: 'Database Migration: Data Cleanup Required',
+                        message: 'Review and clean up legacy data before final migration phase.',
+                        projectId: '4',
+                        projectName: 'Database Migration',
+                        projectColor: '#e74a3b',
+                        timestamp: new Date(Date.now() - 604800000).toISOString(), // 7 days ago
+                        read: false
+                    },
+                    {
+                        id: 'notif6',
+                        type: 'update',
+                        severity: 'info',
+                        priority: 'low',
+                        title: 'Marketing Campaign: Content Approved',
+                        message: 'All campaign content has been approved and scheduled for next week.',
+                        projectId: '5',
+                        projectName: 'Marketing Campaign',
+                        projectColor: '#36b9cc',
+                        timestamp: new Date(Date.now() - 1209600000).toISOString(), // 14 days ago
+                        read: true
+                    },
+                    {
+                        id: 'notif7',
+                        type: 'task',
+                        severity: 'success',
+                        priority: 'low',
+                        title: 'Website Redesign: User Testing Phase Complete',
+                        message: 'Final user testing report submitted. No critical issues found.',
+                        projectId: '1',
+                        projectName: 'Website Redesign',
+                        projectColor: '#4e73df',
+                        timestamp: new Date(Date.now() - 1814400000).toISOString(), // 21 days ago
+                        read: true
+                    },
+                    {
+                        id: 'notif8',
+                        type: 'deadline',
+                        severity: 'danger',
+                        priority: 'high',
+                        title: 'API Development: Security Audit Overdue',
+                        message: 'The annual security audit for the API is now overdue. Please prioritize.',
+                        projectId: '3',
+                        projectName: 'API Development',
+                        projectColor: '#f6c23e',
+                        timestamp: new Date(Date.now() - 2419200000).toISOString(), // 28 days ago
+                        read: false
+                    }
+                ];
+                
+                // Add notifications to the existing array
+                this.notifications.push(...sampleNotifications);
+                
+                this.saveNotifications();
+            }
+        }
+
+        function setupSidebarToggle() {
+            const sidebar = document.getElementById('sidebar');
+            const toggleButton = document.getElementById('sidebar-toggle');
+            const toggleIcon = toggleButton?.querySelector('.sidebar-toggle-icon');
+            const sidebarTexts = sidebar?.querySelectorAll('.sidebar-text');
+            const sidebarIcons = sidebar?.querySelectorAll('.sidebar-icon');
+            const sidebarLogo = sidebar?.querySelector('.sidebar-logo');
+
+            if (sidebar && toggleButton && toggleIcon && sidebarTexts && sidebarIcons && sidebarLogo) {
+                const toggleSidebar = () => {
+                    sidebar.classList.toggle('sidebar-collapsed');
+                    sidebar.classList.toggle('sidebar-expanded');
+                    toggleIcon.classList.toggle('rotate-180');
+
+                    sidebarTexts.forEach(el => {
+                        el.classList.toggle('hidden');
+                    });
+                    sidebarIcons.forEach(el => {
+                        el.classList.toggle('mr-3');
+                        el.classList.toggle('mx-auto');
+                    });
+                    sidebarLogo.classList.toggle('hidden');
+
+                    if (sidebar.classList.contains('sidebar-collapsed')) {
+                        localStorage.setItem('sidebarCollapsed', 'true');
+                    } else {
+                        localStorage.removeItem('sidebarCollapsed');
+                    }
+                };
+
+                // Initial state based on localStorage
+                if (localStorage.getItem('sidebarCollapsed') === 'true') {
+                    sidebar.classList.add('sidebar-collapsed');
+                    sidebar.classList.remove('sidebar-expanded');
+                    toggleIcon.classList.add('rotate-180');
+                    sidebarTexts.forEach(el => {
+                        el.classList.add('hidden');
+                    });
+                    sidebarIcons.forEach(el => {
+                        el.classList.remove('mr-3');
+                        el.classList.add('mx-auto');
+                    });
+                    sidebarLogo.classList.add('hidden');
+                }
+
+                toggleButton.addEventListener('click', toggleSidebar);
+            }
+        }
+
+        function formatDate(date) {
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' };
+            return date.toLocaleDateString('en-US', options);
+        }
+
+        function updateClock() {
+            const now = new Date();
+            if (state.elements.currentDateTime) {
+                state.elements.currentDateTime.textContent = formatDate(now);
+            }
+        }
+        
+        // Initialize when DOM is loaded
+        document.addEventListener('DOMContentLoaded', () => {
+            state.elements.currentDateTime = document.getElementById('currentDateTime'); // Initialize the element
+            new NotificationManager();
+            setupSidebarToggle();
+
+            updateClock();
+            state.timers.clock = setInterval(updateClock, 1000);
+        });
+    </script>
+</body>
+</html>
